@@ -12,7 +12,7 @@ declare global {
 const scheme = (value: string | undefined): Scheme | undefined =>
   value === 'light' || value === 'dark' ? value : undefined;
 
-// There is no current script when the file is loaded as a module or through a bundler.
+// A file loaded as a module has no current script.
 const { site, mode } = (document.currentScript as HTMLScriptElement | null)?.dataset ?? {};
 
 window.perfectDark = install({ site: scheme(site), mode: mode === 'auto' ? mode : scheme(mode) });
