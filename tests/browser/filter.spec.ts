@@ -7,10 +7,10 @@ import {
   converted,
   engineKind,
   expectColor,
+  expectPhoto,
   openPage,
   photoDataUrl,
   pixel,
-  restored,
   testPage,
 } from '../helpers/page.ts';
 
@@ -98,10 +98,7 @@ test('a photo with the part filter keeps its colors', async ({ page }) => {
   const photo = `<img src="${photoDataUrl()}" width="64" height="64" style="display:block">`;
   const kind = await openFiltered(page, { body: photo, part: 'img' });
   await page.locator('img').evaluate((img: HTMLImageElement) => img.decode());
-  expectColor(await pixel(page, 16, 16), restored('#c3d1c2', kind));
-  expectColor(await pixel(page, 48, 16), restored('#0f191b', kind));
-  expectColor(await pixel(page, 16, 48), restored('#8a5a3c', kind));
-  expectColor(await pixel(page, 48, 48), restored('#5b6f82', kind));
+  await expectPhoto(page, { kind });
 });
 
 // Chromium and WebKit draw dialogs and popovers outside the page filter, so they need their own.

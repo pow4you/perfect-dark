@@ -4,7 +4,9 @@ import { PNG } from 'pngjs';
 import { filterKind } from '../../src/engine.ts';
 import type { FilterKind } from '../../src/engine.ts';
 
-export { converted, restored } from './color.ts';
+import { converted, restored } from './color.ts';
+
+export { converted, restored };
 
 const ORIGIN = 'http://perfect-dark.test/';
 
@@ -22,6 +24,21 @@ export function photoDataUrl(): string {
     }
   }
   return `data:image/png;base64,${PNG.sync.write(png).toString('base64')}`;
+}
+
+/**
+ * Checks each quadrant of the photo drawn as a square at `left`, `top`. With a `kind`, the photo
+ * is expected to have been through the filter twice; without one, not to be filtered at all.
+ */
+export async function expectPhoto(
+  page: Page,
+  { left = 0, top = 0, size = 64, kind }: { left?: number; top?: number; size?: number; kind?: FilterKind },
+): Promise<void> {
+  for (const [i, color] of QUADRANTS.entries()) {
+    const x = left + (size * (i % 2 ? 3 : 1)) / 4;
+    const y = top + (size * (i < 2 ? 1 : 3)) / 4;
+    expectColor(await pixel(page, x, y), kind ? restored(color, kind) : color);
+  }
 }
 
 /** A document with `rows` rows of 30 px and, unless given, no background. */
