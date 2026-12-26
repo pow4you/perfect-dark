@@ -1,6 +1,7 @@
 import { filterKind } from './engine.ts';
 import type { FilterKind } from './engine.ts';
-import { filterMarkup } from './filter.ts';
+import { filterElements } from './filter.ts';
+import type { SvgElement } from './filter.ts';
 import { BARE_ATTRIBUTE, buildRules, ON_ATTRIBUTE, SVG_ATTRIBUTE } from './rules.ts';
 
 export type Scheme = 'light' | 'dark';
@@ -30,12 +31,18 @@ function check(name: keyof Options, value: string, allowed: readonly string[]): 
   }
 }
 
+// Element by element: a security policy that requires trusted types refuses markup as a string.
+function createSvg({ name, attributes, children = [] }: SvgElement): SVGElement {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', name) as SVGElement;
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  element.append(...children.map(createSvg));
+  return element;
+}
+
 /** Adds the filters and the page rules. They do nothing until the filter is on. */
 function addFilter(kind: FilterKind): CSSStyleSheet {
   if (kind === 'svg') {
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute(SVG_ATTRIBUTE, '');
-    svg.innerHTML = filterMarkup();
+    const svg = createSvg({ name: 'svg', attributes: { [SVG_ATTRIBUTE]: '' }, children: filterElements() });
     // On the root, not in the body: it may not exist yet, and pages replace it.
     document.documentElement.append(svg);
   }

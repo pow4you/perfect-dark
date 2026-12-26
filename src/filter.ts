@@ -21,31 +21,52 @@ export const HUE_MATRIX: readonly (readonly number[])[] = [
   [0.426, 1.43, -0.856],
 ];
 
-function colorSteps(): string {
-  const table = CURVE.join(' ');
-  const channels = ['R', 'G', 'B']
-    .map((channel) => `<feFunc${channel} type="table" tableValues="${table}"/>`)
-    .join('');
-  const matrix = [...HUE_MATRIX.map((row) => [...row, 0, 0].join(' ')), '0 0 0 1 0'].join(' ');
-  return `<feComponentTransfer>${channels}</feComponentTransfer><feColorMatrix type="matrix" values="${matrix}"/>`;
+/** A description of an SVG element, to build it from or to write it out. */
+export interface SvgElement {
+  name: string;
+  attributes: Record<string, string>;
+  children?: SvgElement[];
 }
 
-function filter(id: string, area: string, steps: string): string {
-  return `<filter id="${id}" color-interpolation-filters="sRGB" ${area}>${steps}</filter>`;
+function svgElement(name: string, attributes: Record<string, string>, children?: SvgElement[]): SvgElement {
+  return { name, attributes, children };
+}
+
+function colorSteps(): SvgElement[] {
+  const tableValues = CURVE.join(' ');
+  const channels = ['R', 'G', 'B'].map((channel) => svgElement(`feFunc${channel}`, { type: 'table', tableValues }));
+  const values = [...HUE_MATRIX.map((row) => [...row, 0, 0].join(' ')), '0 0 0 1 0'].join(' ');
+  return [svgElement('feComponentTransfer', {}, channels), svgElement('feColorMatrix', { type: 'matrix', values })];
+}
+
+function filter(id: string, area: Record<string, string>): SvgElement {
+  return svgElement('filter', { id, 'color-interpolation-filters': 'sRGB', ...area }, colorSteps());
 }
 
 /** Both `<filter>` elements. */
-export function filterMarkup(): string {
-  const steps = colorSteps();
-  return (
-    filter(
-      PAGE_FILTER_ID,
-      // Far larger than any page, because whatever falls outside is not drawn.
-      // The negative start covers right-to-left pages that scroll sideways.
-      'filterUnits="userSpaceOnUse" x="-500000" y="0" width="1000000" height="10000000"',
-      steps,
-    ) +
+export function filterElements(): SvgElement[] {
+  return [
+    // Far larger than any page, because whatever falls outside is not drawn.
+    // The negative start covers right-to-left pages that scroll sideways.
+    filter(PAGE_FILTER_ID, {
+      filterUnits: 'userSpaceOnUse',
+      x: '-500000',
+      y: '0',
+      width: '1000000',
+      height: '10000000',
+    }),
     // The margin keeps shadows from being cut off.
-    filter(PART_FILTER_ID, 'x="-50%" y="-50%" width="200%" height="200%"', steps)
-  );
+    filter(PART_FILTER_ID, { x: '-50%', y: '-50%', width: '200%', height: '200%' }),
+  ];
+}
+
+// No value needs escaping: they are numbers and names from this file.
+function markup({ name, attributes, children }: SvgElement): string {
+  const open = [name, ...Object.entries(attributes).map(([key, value]) => `${key}="${value}"`)].join(' ');
+  return children ? `<${open}>${children.map(markup).join('')}</${name}>` : `<${open}/>`;
+}
+
+/** Both `<filter>` elements as markup, for a page written as text. */
+export function filterMarkup(): string {
+  return filterElements().map(markup).join('');
 }

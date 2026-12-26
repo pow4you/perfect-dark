@@ -247,6 +247,26 @@ test('install from a script in the head works', async ({ page }) => {
   expectColor(await blank(page), '#000000');
 });
 
+test('a security policy that requires trusted types does not stop it', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  // Tries the kind of call that the policy forbids, to show whether it is in force.
+  const probe = script(`
+    try {
+      document.createElement('div').innerHTML = '<b></b>';
+    } catch {
+      document.documentElement.dataset.enforced = '';
+    }
+  `);
+  const html = testPage({ body: probe + installScript(), background: '#ffffff' });
+  await openPage(page, html, { 'content-security-policy': "require-trusted-types-for 'script'" });
+  const supported = await page.evaluate(() => 'trustedTypes' in window);
+  await expect(page.locator('html[data-enforced]')).toHaveCount(supported ? 1 : 0);
+  expectColor(await blank(page), '#000000');
+  expect(errors).toEqual([]);
+});
+
 test("a security policy that forbids styles doesn't stop it", async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   const html = testPage({ body: installScript() });
