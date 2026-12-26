@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { BUILT_IN_FILTER } from '../../src/engine.ts';
-import { filterMarkup, PAGE_FILTER_ID, PART_FILTER_ID } from '../../src/filter.ts';
+import { filterMarkup, PAGE_FILTER_ID, PHOTO_FILTER_ID } from '../../src/filter.ts';
 import { engineKind, expectColor, openPage, photoDataUrl, pixel, testPage } from '../helpers/page.ts';
 
 const SPRITE = `<svg width="0" height="0" style="position:absolute">${filterMarkup()}</svg>`;
@@ -19,7 +19,7 @@ async function open(page: Page, variant: Variant): Promise<void> {
     unfiltered: ['none', 'none'],
     builtIn,
     slow: [SLOW_FILTER, 'none'],
-    ours: (await engineKind(page)) === 'svg' ? [`url(#${PAGE_FILTER_ID})`, `url(#${PART_FILTER_ID})`] : builtIn,
+    ours: (await engineKind(page)) === 'svg' ? [`url(#${PAGE_FILTER_ID})`, `url(#${PHOTO_FILTER_ID})`] : builtIn,
   }[variant];
   const photos = Array.from(
     { length: 12 },

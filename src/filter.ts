@@ -1,5 +1,7 @@
+/** For the page, and for any element inside it whose content can hang out of it. */
 export const PAGE_FILTER_ID = 'perfect-dark-page';
-export const PART_FILTER_ID = 'perfect-dark-part';
+/** For photos and videos, which stay in their box. */
+export const PHOTO_FILTER_ID = 'perfect-dark-photo';
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const toSrgb = (y: number) => (y <= 0.0031308 ? y * 12.92 : 1.055 * y ** (1 / 2.4) - 0.055);
@@ -43,11 +45,11 @@ function filter(id: string, area: Record<string, string>): SvgElement {
   return svgElement('filter', { id, 'color-interpolation-filters': 'sRGB', ...area }, colorSteps());
 }
 
-/** Both `<filter>` elements. */
+/** Both `<filter>` elements. They differ only in their area: what falls outside it is not drawn. */
 export function filterElements(): SvgElement[] {
   return [
-    // Far larger than any page, because whatever falls outside is not drawn.
-    // The negative start covers right-to-left pages that scroll sideways, and a margin above the root.
+    // Far larger than any page. The negative start covers right-to-left pages that scroll sideways,
+    // and a margin above the root.
     filter(PAGE_FILTER_ID, {
       filterUnits: 'userSpaceOnUse',
       x: '-500000',
@@ -55,8 +57,9 @@ export function filterElements(): SvgElement[] {
       width: '1000000',
       height: '10500000',
     }),
-    // The margin keeps shadows from being cut off.
-    filter(PART_FILTER_ID, { x: '-50%', y: '-50%', width: '200%', height: '200%' }),
+    // The margin keeps shadows from being cut off. With the large area, Chromium without a graphics
+    // card takes almost three times as long to draw a page full of photos.
+    filter(PHOTO_FILTER_ID, { x: '-50%', y: '-50%', width: '200%', height: '200%' }),
   ];
 }
 

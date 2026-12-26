@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { BUILT_IN_FILTER } from '../../src/engine.ts';
 import type { FilterKind } from '../../src/engine.ts';
-import { filterMarkup, PAGE_FILTER_ID, PART_FILTER_ID } from '../../src/filter.ts';
+import { filterMarkup, PAGE_FILTER_ID, PHOTO_FILTER_ID } from '../../src/filter.ts';
 import {
   converted,
   engineKind,
@@ -19,20 +19,24 @@ const SPRITE = `<svg width="0" height="0" style="position:absolute">${filterMark
 type Options = Parameters<typeof testPage>[0] & {
   /** Set when the page's own CSS gives it a background. */
   hasBackground?: boolean;
-  /** Elements that get the filter again, or their own where the page filter misses them. */
-  part?: string;
+  /** Photos that get the filter again. */
+  photo?: string;
+  /** Elements that the page filter misses, which get their own. */
+  block?: string;
 };
 
 /** Opens a test page with the page filter on. */
 async function openFiltered(page: Page, options: Options = {}): Promise<FilterKind> {
   await openPage(page, testPage());
   const kind = await engineKind(page);
-  const { head = '', body = '', hasBackground = false, part, ...rest } = options;
-  const [whole, own] =
-    kind === 'svg' ? [`url(#${PAGE_FILTER_ID})`, `url(#${PART_FILTER_ID})`] : [BUILT_IN_FILTER, BUILT_IN_FILTER];
+  const { head = '', body = '', hasBackground = false, photo, block, ...rest } = options;
+  const rule = (selector: string, id: string) =>
+    `${selector}{filter:${kind === 'svg' ? `url(#${id})` : BUILT_IN_FILTER}}`;
   const css =
-    `html{filter:${whole};min-height:100vh${hasBackground ? '' : ';background-color:Canvas'}}` +
-    (part ? `${part}{filter:${own}}` : '');
+    rule('html', PAGE_FILTER_ID) +
+    `html{min-height:100vh${hasBackground ? '' : ';background-color:Canvas'}}` +
+    (photo ? rule(photo, PHOTO_FILTER_ID) : '') +
+    (block ? rule(block, PAGE_FILTER_ID) : '');
   await openPage(
     page,
     testPage({ ...rest, head: `${head}<style>${css}</style>`, body: (kind === 'svg' ? SPRITE : '') + body }),
@@ -103,9 +107,9 @@ test('a fixed bar in the margin above the root element is converted', async ({ p
   for (const y of [2, 30]) expectColor(await pixel(page, 600, y), converted('#ffc107', kind));
 });
 
-test('a photo with the part filter keeps its colors', async ({ page }) => {
-  const photo = `<img src="${photoDataUrl()}" width="64" height="64" style="display:block">`;
-  const kind = await openFiltered(page, { body: photo, part: 'img' });
+test('a photo with the photo filter keeps its colors', async ({ page }) => {
+  const body = `<img src="${photoDataUrl()}" width="64" height="64" style="display:block">`;
+  const kind = await openFiltered(page, { body, photo: 'img' });
   await page.locator('img').evaluate((img: HTMLImageElement) => img.decode());
   await expectPhoto(page, { kind });
 });
@@ -130,9 +134,9 @@ for (const { name, body, selector, open } of [
 ]) {
   test(name, async ({ page }) => {
     await openPage(page, testPage());
-    const part = (await engineKind(page)) === 'svg' ? selector : undefined;
+    const block = (await engineKind(page)) === 'svg' ? selector : undefined;
     const head = `<style>${selector}{width:400px;height:300px;border:0;background:#ffc107}</style>`;
-    const kind = await openFiltered(page, { head, body, part });
+    const kind = await openFiltered(page, { head, body, block });
     await page.locator(selector).evaluate(open);
     expectColor(await pixel(page, 640, 400), converted('#ffc107', kind));
   });

@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { PNG } from 'pngjs';
+import { BUILT_IN_FILTER } from '../../src/engine.ts';
 import type { FilterKind } from '../../src/engine.ts';
-import { filterMarkup } from '../../src/filter.ts';
+import { filterMarkup, PHOTO_FILTER_ID } from '../../src/filter.ts';
 import { BARE_ATTRIBUTE, buildRules, ON_ATTRIBUTE, SVG_ATTRIBUTE } from '../../src/rules.ts';
 import {
   converted,
@@ -12,7 +13,9 @@ import {
   openPage,
   photoDataUrl,
   pixel,
+  QUADRANTS,
   restored,
+  screen,
   testPage,
 } from '../helpers/page.ts';
 
@@ -113,6 +116,56 @@ test('a photo inside a "keep" element keeps its colors', async ({ page }) => {
   await decode(page.locator('img'));
   await expectPhoto(page, { kind });
   expectColor(await blank(page), '#000000');
+});
+
+/** Checks every pixel of a rectangle. */
+async function expectArea(page: Page, [left, top, width, height]: number[], color: string): Promise<void> {
+  for (const drawn of (await screen(page)).area(left, top, width, height)) expectColor(drawn, color);
+}
+
+// WebKit draws nothing outside a filter's area, so that area has to reach past the element.
+test('a menu that hangs out of a "keep" element is drawn in full', async ({ page }) => {
+  const menu = '<div style="position:absolute;top:60px;left:0;width:200px;height:300px;background:#ffc107"></div>';
+  const style = 'position:relative;height:60px;background:#0969da';
+  const kind = await openRules(page, { body: `<header data-perfect-dark="keep" style="${style}">${menu}</header>` });
+  await expectArea(page, [0, 0, 1280, 60], restored('#0969da', kind));
+  await expectArea(page, [0, 60, 200, 300], restored('#ffc107', kind));
+  await expectArea(page, [200, 60, 1080, 740], '#000000');
+});
+
+test('a very tall "keep" element is drawn to its end', async ({ page }) => {
+  const kind = await openRules(page, { body: '<div data-perfect-dark="keep" style="height:150000px;background:#ffc107"></div>' });
+  await page.evaluate(() => scrollTo(0, 149_200));
+  await expectArea(page, [0, 0, 1280, 800], restored('#ffc107', kind));
+});
+
+test('a submenu that hangs out of a popover is drawn in full', async ({ page }) => {
+  const submenu = '<div style="position:absolute;top:0;left:150px;width:150px;height:300px;background:#0969da"></div>';
+  const style =
+    'inset:0 auto auto 0;margin:0;padding:0;border:0;overflow:visible;width:150px;height:100px;background:#ffc107';
+  const kind = await openRules(page, { body: `<div popover style="${style}">${submenu}</div>` });
+  await page.locator('[popover]').evaluate((element: HTMLElement) => element.showPopover());
+  await expectArea(page, [0, 0, 150, 100], converted('#ffc107', kind));
+  await expectArea(page, [150, 0, 150, 300], converted('#0969da', kind));
+  await expectArea(page, [0, 100, 150, 700], '#000000');
+});
+
+test('a photo in an inline "keep" element is drawn in full', async ({ page }) => {
+  // Three times its size, without blending, so that every pixel has one of its colors.
+  const photo = `<img src="${photoDataUrl()}" style="width:192px;height:192px;image-rendering:pixelated">`;
+  const kind = await openRules(page, { body: `<span data-perfect-dark="keep">${photo}</span>` });
+  await decode(page.locator('img'));
+  const { x, y } = (await page.locator('img').boundingBox())!;
+  for (const [i, color] of QUADRANTS.entries()) {
+    await expectArea(page, [x + (i % 2) * 96, y + (i < 2 ? 0 : 96), 96, 96], restored(color, kind));
+  }
+});
+
+// With the large area that "keep" elements get, a page full of photos would be drawn much slower.
+test('a photo gets the photo filter, also when it is marked "keep"', async ({ page }) => {
+  const kind = await openRules(page, { body: PHOTO + PHOTO.replace('<img', '<img data-perfect-dark="keep"') });
+  const expected = kind === 'svg' ? new RegExp(`#${PHOTO_FILTER_ID}\\b`) : BUILT_IN_FILTER;
+  for (const photo of await page.locator('img').all()) await expect(photo).toHaveCSS('filter', expected);
 });
 
 test('a bare page with no background turns black', async ({ page }) => {

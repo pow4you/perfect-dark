@@ -1,6 +1,6 @@
 import { BUILT_IN_FILTER } from './engine.ts';
 import type { FilterKind } from './engine.ts';
-import { PAGE_FILTER_ID, PART_FILTER_ID } from './filter.ts';
+import { PAGE_FILTER_ID, PHOTO_FILTER_ID } from './filter.ts';
 
 /** On `<html>`: the filter is on. */
 export const ON_ATTRIBUTE = 'data-perfect-dark-on';
@@ -23,36 +23,36 @@ const OUTSIDE_PAGE = [':modal', ':popover-open', ':fullscreen'];
 /** The page CSS. It does nothing until `ON_ATTRIBUTE` is set. */
 export function buildRules(kind: FilterKind): string {
   const svg = kind === 'svg';
-  const page = svg ? `url(#${PAGE_FILTER_ID})` : BUILT_IN_FILTER;
-  const part = svg ? `url(#${PART_FILTER_ID})` : BUILT_IN_FILTER;
+  const filter = (id: string) => (svg ? `url(#${id})` : BUILT_IN_FILTER);
   const on = `html[${ON_ATTRIBUTE}]`;
 
   // Photos, videos and "keep" elements get the filter a second time, which cancels the page's.
   // SVG images are taken for logos and drawings, which should turn with the page, as "flip" does.
-  const original = `:is(img:not(${SVG_ADDRESS}), video, [data-perfect-dark="keep"]):not([data-perfect-dark="flip"])`;
+  const keep = '[data-perfect-dark="keep"]';
+  const photo = `:is(img:not(${SVG_ADDRESS}), video, :is(img, video)${keep}):not([data-perfect-dark="flip"])`;
+  const keptBlock = `${keep}:not(img, video)`;
   // Inside a "keep" element, that element has already done it.
-  const inKeep = '[data-perfect-dark="keep"] *';
+  const inKeep = `${keep} *`;
   // :is() skips a name the browser does not know. Listed directly in :not(), that one name would
   // make the browser drop the whole rule, and every photo would come out inverted.
   const outside = `:is(${OUTSIDE_PAGE.join(', ')})`;
-  const exempt = [inKeep];
   // Outside the page filter there is nothing to cancel.
-  if (svg) exempt.push(outside);
-  const selectors = [
-    `${on} ${original}:not(${exempt.join(', ')})`,
+  const exempt = svg ? `${inKeep}, ${outside}` : inKeep;
+  const blocks = [
+    on,
+    `${on} ${keptBlock}:not(${exempt})`,
     svg
       ? // Everything else out there gets its one pass here, unless a "keep" element contains it.
-        `${on} ${outside}:not(${original}, ${inKeep})`
+        `${on} ${outside}:not(${photo}, ${keep}, ${inKeep})`
       : // Firefox draws these outside their "keep" element's filter but inside the page's.
-        `${on} [data-perfect-dark="keep"] ${outside}`,
+        `${on} ${keep} ${outside}`,
   ];
 
   return `svg[${SVG_ATTRIBUTE}] { position: absolute; width: 0; height: 0; }
 @media not print {
-  ${on} { filter: ${page} !important; min-height: 100vh !important; }
+  ${on} { min-height: 100vh !important; }
   ${on}[${BARE_ATTRIBUTE}="html"], ${on}[${BARE_ATTRIBUTE}="body"] > body { background-color: Canvas !important; }
-  ${selectors.join(',\n  ')} {
-    filter: ${part} !important;
-  }
+  ${on} ${photo}:not(${exempt}) { filter: ${filter(PHOTO_FILTER_ID)} !important; }
+  ${blocks.join(',\n  ')} { filter: ${filter(PAGE_FILTER_ID)} !important; }
 }`;
 }

@@ -42,7 +42,7 @@ test('known colors', () => {
   assert.equal(simulate('#ffc107'), '#743c00');
 });
 
-test('neither filter composites anything behind its source', () => {
+test('no filter composites anything behind its source', () => {
   assert.doesNotMatch(filterMarkup(), /feFlood|feMerge/);
 });
 
