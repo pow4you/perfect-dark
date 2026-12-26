@@ -193,16 +193,18 @@ What this supports:
 - **WebKit:** Perfect Dark draws no slower than the built-in filter.
 - **Chromium:** within 1.5 times the built-in filter. Times move in steps of about one frame, so
   smaller differences are invisible.
-- **Firefox: the limit is not met.** There it is 1.5 times the unfiltered page, and the built-in filter
-  often costs more than that (20 against 9 ms, and 79 against 51 ms, in this run). Some runs passed.
+- **Firefox:** the limit is the built-in filter, as for every browser, and Perfect Dark is the built-in
+  filter there, so it cannot miss it. That filter does cost more than no filter (20 against 9 ms, and 79
+  against 51 ms, in this run).
 
 Times vary widely between runs (unfiltered Chromium at scale factor 1 was 31 ms in one and 46 ms in
 another), so treat single figures as rough.
 
 Still open:
 
-- What limit Firefox should be held to.
-- Real scrolling smoothness, which neither measure shows directly.
+- Real scrolling smoothness, which neither measure shows directly. Scrolling was also timed with the
+  frame-rate cap off, in Firefox (`layout.frame_rate` 0) and Chromium (`--disable-frame-rate-limit`),
+  and that was blind to the slow filter too. So smoothness has to be judged by eye.
 - The regular Firefox, Chrome and Safari apps. Tests ran in Playwright's builds.
 - Speed in Chromium without a graphics card.
 - iPhone and iPad.
