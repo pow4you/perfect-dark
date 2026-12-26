@@ -53,13 +53,18 @@ test('Dark turns the page black and leaves a photo alone, and Light brings the p
     const off = original.reduce((most, value, i) => Math.max(most, Math.abs(value - now[i])), 0);
     expect(off).toBeLessThanOrEqual(tolerance);
   };
+  // Playwright's own click first scrolls to the button, which moves the page in WebKit.
+  const press = async (name: string) => {
+    const { x, y, width, height } = (await button(page, name).boundingBox())!;
+    await page.mouse.click(x + width / 2, y + height / 2);
+  };
   expectColor(await beside(), '#ffffff');
 
-  await button(page, 'Dark').click();
+  await press('Dark');
   expectColor(await beside(), '#000000');
   await expectOriginal(TOLERANCE);
 
-  await button(page, 'Light').click();
+  await press('Light');
   expectColor(await beside(), '#ffffff');
   // Unfiltered again. A graphics card can still round a pixel the other way the second time.
   await expectOriginal(1);
@@ -73,6 +78,7 @@ test('the buttons stay in view, work with the keyboard and show which one is act
   };
   await expectActive('Auto');
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const bottom = await page.evaluate(() => scrollY);
   for (const [name, color] of [
     ['Dark', '#000000'],
     ['Auto', '#ffffff'],
@@ -81,5 +87,18 @@ test('the buttons stay in view, work with the keyboard and show which one is act
     await button(page, name).press('Enter');
     await expectActive(name);
     expectColor(await pixel(page, 8, 780), color);
+    expect(await page.evaluate(() => scrollY)).toBe(bottom);
   }
+});
+
+test('the bar does not hide the element that the keyboard moves to', async ({ page, browserName }) => {
+  const [first, second] = [page.locator('.site nav a').nth(0), page.locator('.site nav a').nth(1)];
+  await second.evaluate((link: HTMLElement) => link.focus({ preventScroll: true }));
+  // Puts the first link behind the bar, where the browser counts it as visible.
+  await first.evaluate((link) => scrollTo(0, scrollY + link.getBoundingClientRect().top - 10));
+  // Safari only moves to links with the Option key.
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  await expect(first).toBeFocused();
+  const bar = (await page.locator('.modes').boundingBox())!;
+  await expect.poll(async () => (await first.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
 });

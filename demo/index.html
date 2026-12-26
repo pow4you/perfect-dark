@@ -79,8 +79,14 @@
         outline: 2px solid var(--link);
         outline-offset: 2px;
       }
-      [id] {
-        scroll-margin-top: 84px;
+      /* Keeps what the browser scrolls to out from under the bar. */
+      html {
+        scroll-padding-top: 84px;
+      }
+      /* The bar itself is always in view. Without this, the page would move whenever one of its
+         buttons gets the focus. */
+      .modes button {
+        scroll-margin-block: -84px 84px;
       }
 
       .wrap {
