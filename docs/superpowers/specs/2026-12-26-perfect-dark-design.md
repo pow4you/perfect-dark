@@ -1,17 +1,19 @@
 # Perfect Dark: design
 
-Status: approved 2026-12-26.
+Status: approved 2026-12-26. Revised the same day after the browser check: no white layer, and a
+built-in filter for Firefox (the owner chose this).
 
 ## What it is
 
-A small library that turns a light page dark, or a dark page light, with one SVG filter. The site's
+A small library that turns a light page dark, or a dark page light, with one SVG filter
+(Firefox uses a built-in equivalent). The site's
 author adds one script. Colors keep their hue, text stays readable, and photos keep looking like
 photos. Nobody writes a second theme.
 
 ## Goals
 
 - One script tag is the whole setup.
-- Gray text and surfaces keep their exact contrast ratio.
+- Gray text and surfaces keep their exact contrast ratio (in Firefox: a similar one).
 - Common colored text and buttons stay at 4.5:1 or better when they started there.
 - Photos and video look normal without any markup.
 - Pages of any length work in current Chromium, Safari and Firefox.
@@ -36,6 +38,7 @@ photos. Nobody writes a second theme.
 - The filter does the color work. Sites don't have to change their styles.
 - Setup is a script that injects the SVG.
 - Photos are exempt from the filter.
+- Firefox uses the built-in filter. Chromium and Safari use the SVG.
 
 ## Approaches
 
@@ -59,15 +62,10 @@ in each browser, and in one of two Chromium runs the exact filter took over 600 
 
 In order, all in the sRGB color space (`color-interpolation-filters="sRGB"`):
 
-1. **White layer.** `feFlood` and `feMerge` put white behind the page. Without it, pages that set no
-   background stay light in Chromium while their text turns white. **Never use this step in WebKit.**
-   WebKit doesn't need it, and there it turns long pages blank. The script must leave it out by
-   default and add it only in engines known to need it. Every browser on iPhone and iPad may be
-   WebKit, including Chrome.
-2. **Contrast curve.** `feComponentTransfer` with a 65-point table per channel. For a gray with
+1. **Contrast curve.** `feComponentTransfer` with a 65-point table per channel. For a gray with
    relative luminance `Y`, the output luminance is `0.0525 / (Y + 0.05) - 0.05`. This keeps WCAG
    contrast ratios between grays, and applying it twice returns the original.
-3. **Hue rotation.** `feColorMatrix` with the 180° matrix. Its rows sum to 1, so grays pass through
+2. **Hue rotation.** `feColorMatrix` with the 180° matrix. Its rows sum to 1, so grays pass through
    unchanged:
 
    ```
@@ -76,16 +74,29 @@ In order, all in the sRGB color space (`color-interpolation-filters="sRGB"`):
     0.426  1.43  -0.856
    ```
 
-The filter area must cover the whole window even when the page is short. In Chromium the default area
-covers only the content. An oversized area in `userSpaceOnUse` units fixed it there. It also drew a
-30,000 px page correctly in WebKit, as long as the white layer was left out.
+The page also needs three things while the filter is on:
+
+- **A large filter area:** `filterUnits="userSpaceOnUse" x="-500000" y="0" width="1000000"
+  height="10000000"`. The negative start covers right-to-left pages that scroll sideways.
+- **`min-height: 100vh` on `<html>`.** Otherwise Chromium converts only the content of a short page.
+- **A background, if the page has none.** When neither `<html>` nor `<body>` sets one, `<html>` gets
+  the browser's default page color (`Canvas`). Without it, Chromium leaves the page light while its
+  text turns white. A page's own background is never touched.
+
+An earlier version put a white layer inside the filter instead. It is gone: it blanked long pages in
+WebKit, lost elements on very long pages in Chromium, and switched the whole filter off in Chromium
+without a graphics card.
+
+**Firefox** ignores SVG filters on the page root. There the page and the photos use
+`invert(1) hue-rotate(180deg)`. All 12 common color pairs stay at 4.5:1 or better, but grays don't
+keep their exact contrast: `#6b7280` on white goes from 4.8:1 to 6.4:1.
 
 The same filter handles dark to light.
 
 ### Photos
 
 Photos sit inside the filtered page, so they can't be skipped. Instead they get the same filter
-again, which cancels the first pass. The second filter has no white layer, so transparency survives.
+again, which cancels the first pass. Transparency survives.
 
 - **Exempt by default:** `img` and `video`.
 - **Not exempt by default:** images whose address ends in `.svg` or starts with `data:image/svg`.
@@ -103,10 +114,10 @@ of its saturation.
 
 ### Dialogs, popovers and fullscreen
 
-Added while planning. Browsers draw these above the page, outside the page filter: in both WebKit and
-Chromium a modal dialog stayed white on a dark page. So each one gets the filter directly, using the
-version without the white layer. Photos inside them are exempt as usual. A photo, video or "keep"
-element shown fullscreen gets no filter at all, because there is no page filter to cancel. Dialog
+Chromium and WebKit draw these above the page, outside the page filter: a modal dialog stayed white on
+a dark page. So there each one gets the filter directly, and photos inside are exempt as usual. A photo,
+video or "keep" element shown fullscreen gets no filter at all, because there is no page filter to
+cancel. Firefox's page filter does cover dialogs and popovers, so they need nothing extra there. Dialog
 backdrops are left alone.
 
 ### Setup and API
@@ -142,6 +153,7 @@ Loading the script twice does nothing the second time. Printing always uses the 
 - Strong colors shift. `#dc3545` becomes `#ff7e94`, and `#ffc107` becomes `#743c00`.
 - Black text on bright cyan (`#0dcaf0`) drops from 10.7:1 to 4.5:1, the lowest of the common pairs.
 - Photos set as CSS backgrounds flip unless marked "keep", and "keep" also exempts text inside.
+- Colors differ slightly between Firefox and other browsers.
 - An exempt image loses any CSS filter the site gave it while Perfect Dark is on.
 
 ## Testing
@@ -159,14 +171,12 @@ rest. If Firefox or real scrolling fails, stop and revisit this design.
 
 ## Not yet verified
 
-- Firefox: nothing has been tested there.
-- Scrolling speed in a visible window. WebKit times come from snapshots of an off-screen page, and
-  Chromium times come from drawing to a canvas.
+- The regular Firefox, Chrome and Safari apps. Tests ran in Playwright's builds.
+- High-resolution screens, and scrolling speed in Firefox.
 - iPhone and iPad.
 
 ## Left to the builder
 
 - Build tooling, file layout and test runner.
-- How to detect the engines that need the white layer. A wrong guess must fail towards leaving it out.
 - How native scrollbars and form controls should look.
 - The license is the owner's choice and is needed before publishing.
