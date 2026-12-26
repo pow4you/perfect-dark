@@ -2,7 +2,18 @@
   "name": "perfect-dark",
   "type": "module",
   "private": true,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/perfect-dark.mjs"
+    }
+  },
   "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && npm run test:unit && npm run test:browser",
     "test:unit": "node --test 'tests/unit/*.test.ts'",
     "test:browser": "playwright test tests/browser",
     "test:speed": "playwright test tests/speed --headed --workers=1"
