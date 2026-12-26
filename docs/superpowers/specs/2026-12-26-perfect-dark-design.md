@@ -171,22 +171,40 @@ rest. If Firefox or real scrolling fails, stop and revisit this design.
 
 ## Not yet verified
 
-Median scrolling frame time, measured 2026-12-26 in visible windows on a 60 Hz display, on a
-30,000 px page with 12 photos, at device scale factors 1 and 2 (the same at both):
+Scrolling speed, measured 2026-12-26 in visible windows on a 60 Hz display, on a 30,000 px page with
+12 photos, at device scale factors 1 and 2. A deliberately slow filter (a doubled 100 px blur) was
+measured alongside, to show what each measure can see.
 
-| Browser | Unfiltered | Built-in filter | Perfect Dark |
-|---|---|---|---|
-| Chromium with a graphics card | 16.7 ms | 16.7 ms | 16.7 ms |
-| WebKit | 17 ms | 17 ms | 17 ms |
-| Firefox | 16.7 ms | 16.7 ms | 16.7 ms (the built-in filter) |
+**Animation frame intervals cannot see filter cost.** In Chromium, WebKit and Firefox the slow filter
+also stayed at the display's frame time (16.7 or 17 ms). The page scrolled as far as it was told to,
+but these figures say nothing about how expensive any filter is.
 
-Every figure is capped at the display's frame time. They show no dropped frames at the median, not
-what each filter costs relative to the others.
+**Screenshot time after a text change does see it.** Median milliseconds, scale factor 1 / 2, from one
+run. It includes capturing and encoding the picture, so it is not a frame time.
+
+| Browser | Unfiltered | Built-in filter | Perfect Dark | Slow filter |
+|---|---|---|---|---|
+| Chromium with a graphics card | 46 / 47 | 39 / 48 | 34 / 56 | 81 / 161 |
+| WebKit | 11 / 29 | 21 / 99 | 16 / 85 | 230 / 244 |
+| Firefox | 9 / 51 | 21 / 85 | 20 / 79 (the built-in filter) | 101 / 188 |
+
+What this supports:
+
+- **WebKit:** Perfect Dark draws no slower than the built-in filter.
+- **Chromium:** within 1.5 times the built-in filter. Times move in steps of about one frame, so
+  smaller differences are invisible.
+- **Firefox: the limit is not met.** There it is 1.5 times the unfiltered page, and the built-in filter
+  often costs more than that (20 against 9 ms, and 79 against 51 ms, in this run). Some runs passed.
+
+Times vary widely between runs (unfiltered Chromium at scale factor 1 was 31 ms in one and 46 ms in
+another), so treat single figures as rough.
 
 Still open:
 
+- What limit Firefox should be held to.
+- Real scrolling smoothness, which neither measure shows directly.
 - The regular Firefox, Chrome and Safari apps. Tests ran in Playwright's builds.
-- Frame cost on faster displays, and speed in Chromium without a graphics card.
+- Speed in Chromium without a graphics card.
 - iPhone and iPad.
 
 ## Left to the builder
