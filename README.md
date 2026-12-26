@@ -11,7 +11,7 @@ You add one script to your page. Photos and videos keep their own colors, and th
 
 ## Set it up
 
-Perfect Dark is for sites with one look, light or dark. If your site already has its own dark version, remove that version first or don't use Perfect Dark. Otherwise both turn the page: a visitor whose system is set to dark gets your dark version, and the filter turns it light again. Look for `@media (prefers-color-scheme: dark)` and `color-scheme: light dark` in your CSS, and for `<meta name="color-scheme" content="light dark">` in your HTML.
+Perfect Dark is for sites with one look, light or dark. If your site already has its own dark version, remove that version first or don't use Perfect Dark. Otherwise, for visitors whose system is set to dark, the filter turns your dark version light again. They see that right away if your version follows the system, or when they press the button if your site has one for it. To find a version that follows the system, look for `@media (prefers-color-scheme: dark)` and `color-scheme: light dark` in your CSS, and for `<meta name="color-scheme" content="light dark">` in your HTML.
 
 Perfect Dark isn't on npm. For now, build the script yourself. You need Node.js. In a copy of this repository, run:
 
@@ -85,6 +85,8 @@ If that is wrong for an element, mark it:
 
 Give a "keep" element that contains text its own background, as above. Without one, its dark text ends up on the dark page and can't be read.
 
+If you mark an element around a photo, give that element `display: block` or `display: inline-block`. A `<div>` already has it. A `<span>`, `<a>`, `<picture>` or custom element doesn't by default, and Safari then shows only a strip of the photo, about as high as a line of text. Don't use `display: contents`, because "keep" has no effect with it. A photo that you mark itself needs none of this.
+
 ## Use it as an ES module
 
 The build also writes `dist/perfect-dark.mjs` and its TypeScript types, `dist/index.d.ts`. The module doesn't start by itself. Call `install`:
@@ -142,13 +144,13 @@ Twelve common text and button color pairs were tested. All of them start at a co
 
 - Photos set as CSS backgrounds turn with the page. Mark the element "keep" to prevent that. Text inside it then keeps its colors too.
 - Embedded pages (`<iframe>`) and `<canvas>` elements turn with the page, and so do the photos in them. Mark them "keep" to prevent that.
-- Photos and videos in the shadow root of a web component turn with the page, because Perfect Dark's styles don't reach into it. Marking the photo itself does nothing there. Mark the component's own element "keep", as in `<my-gallery data-perfect-dark="keep">`. That covers everything in the component, not only its photos.
+- Photos and videos in the shadow root of a web component turn with the page, because Perfect Dark's styles don't reach into it. Marking the photo itself does nothing there. Mark the component's own element "keep", as in `<my-gallery data-perfect-dark="keep" style="display: block">`. That covers everything in the component, not only its photos. Without the `display` value, Safari can cut the photos off, as described [above](#photos-videos-and-logos).
 - While Perfect Dark converts the page, a photo, video or "keep" element loses any CSS `filter` you gave it.
 
 **Dialogs and backgrounds**
 
 - Dialog backdrops aren't converted in Chrome and Safari. A dark backdrop still darkens the page. In Firefox the backdrop turns with the page, so a dark one becomes a light veil.
-- Some pages have no background color when they load and get one later. Perfect Dark notices a background that comes with a new `<style>` or `<link>`. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, a new color on the `<body>` covers only the `<body>` and not the rest of the window. A new color on `<html>` usually doesn't show at all, because Perfect Dark's own background wins.
+- Some pages have no background color when they load and get one later. Perfect Dark notices a background that comes with a new `<style>` or `<link>`. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, part or all of the new color is missing. On the `<body>`, it covers only the `<body>` and not the rest of the window. On `<html>`, it usually doesn't show at all, because Perfect Dark's own background wins.
 
 **Speed**
 
