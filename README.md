@@ -13,7 +13,7 @@ You add one script to your page. Photos and videos keep their own colors, and th
 
 Perfect Dark is for sites with one look, light or dark. If your site already has its own dark version, remove that version first or don't use Perfect Dark. Otherwise, for visitors whose system is set to dark, the filter turns your dark version light again. They see that right away if your version follows the system, or when they press the button if your site has one for it. To find a version that follows the system, look for `@media (prefers-color-scheme: dark)` and `color-scheme: light dark` in your CSS, and for `<meta name="color-scheme" content="light dark">` in your HTML.
 
-Perfect Dark isn't on npm. For now, build the script yourself. You need Node.js. In a copy of this repository, run:
+Perfect Dark isn't on npm. For now, build the script yourself. You need Node.js 18 or later. In a copy of this repository, run:
 
 ```sh
 npm install
@@ -64,7 +64,9 @@ This button switches between light and dark:
 
 Perfect Dark doesn't remember what a visitor chose. If the choice should last, save it on your site and call `set()` on the next page.
 
-Printed pages always use the original colors.
+Printed pages always use the original colors. Perfect Dark also stays off while the visitor's browser forces its own colors on every page, as with a high-contrast theme. `current` then tells you the system setting.
+
+If a framework replaces the whole document, call `set()` afterwards. It puts back whatever Perfect Dark had added to the page.
 
 ## Photos, videos and logos
 
@@ -85,11 +87,11 @@ If that is wrong for an element, mark it:
 
 Give a "keep" element that contains text its own background, as above. Without one, its dark text ends up on the dark page and can't be read.
 
-If you mark an element around a photo, give that element `display: block` or `display: inline-block`. A `<div>` already has it. A `<span>`, `<a>`, `<picture>` or custom element doesn't by default, and Safari then shows only a strip of the photo, about as high as a line of text. Don't use `display: contents`, because "keep" has no effect with it. A photo that you mark itself needs none of this.
+Don't give a "keep" element `display: contents`, because "keep" has no effect with it.
 
 ## Use it as an ES module
 
-The build also writes `dist/perfect-dark.mjs` and its TypeScript types, `dist/index.d.ts`. The module doesn't start by itself. Call `install`:
+The build also writes `dist/perfect-dark.mjs` and its TypeScript types, `dist/perfect-dark.d.mts`. Copy both files to the same folder. The module doesn't start by itself. Call `install`:
 
 ```js
 import { install } from './perfect-dark.mjs';
@@ -132,31 +134,58 @@ Twelve common text and button color pairs were tested. All of them start at a co
 
 ## Known limits
 
+The most common cases come first. Unless a limit says otherwise, it applies only while Perfect Dark converts the page.
+
 **Colors**
 
 - Strong colors shift, as the table shows. The red `#dc3545` becomes `#ff7e94`, and the yellow `#ffc107` becomes `#743c00`.
 - Black text on bright cyan (`#0dcaf0`) drops from a contrast of 10.7:1 to 4.5:1. That is the lowest of the twelve common pairs.
-- Firefox shows slightly different colors than other browsers.
-- Strong colors in photos and "keep" elements come back duller. Pure red (`#ff0000`) becomes about `#8f3434`, and `#ffc107` becomes about `#eda865`. In Firefox they become `#ac3f3f` and `#eeb072`. Everyday photo colors barely change.
 - Dark shadows turn into light ones. On a dark page, a dialog with a soft shadow gets a glow.
+- Strong colors in photos and "keep" elements come back duller. Pure red (`#ff0000`) becomes about `#8f3434`, and `#ffc107` becomes about `#eda865`. In Firefox they become `#ac3f3f` and `#eeb072`. Everyday photo colors barely change.
+- Firefox shows slightly different colors than other browsers.
 
-**Pictures and embedded content**
+**Photos and pictures**
 
+- A photo covers a badge or overlay that comes before it in the HTML and has no `z-index`. Give the badge `z-index: 1`.
+- Black diagrams, formulas and logos in transparent PNGs end up black on black, because Perfect Dark takes them for photos. Mark them "flip".
+- In Chrome and Firefox, the `alt` text of an image that doesn't load ends up black on black too. "flip" also makes it readable, but then the image turns with the page if it does load.
 - Photos set as CSS backgrounds turn with the page. Mark the element "keep" to prevent that. Text inside it then keeps its colors too.
-- Embedded pages (`<iframe>`) and `<canvas>` elements turn with the page, and so do the photos in them. Mark them "keep" to prevent that.
-- Photos and videos in the shadow root of a web component turn with the page, because Perfect Dark's styles don't reach into it. Marking the photo itself does nothing there. Mark the component's own element "keep", as in `<my-gallery data-perfect-dark="keep" style="display: block">`. That covers everything in the component, not only its photos. Without the `display` value, Safari can cut the photos off, as described [above](#photos-videos-and-logos).
-- While Perfect Dark converts the page, a photo, video or "keep" element loses any CSS `filter` you gave it.
+- A photo, video or "keep" element loses any CSS `filter` you gave it.
+- If a `<picture>` has a photo in its `<source>` and an SVG placeholder in its `<img>`, the photo turns with the page. Mark the `<img>` "keep".
 
-**Dialogs and backgrounds**
+**Page background**
+
+- A translucent background color on the page, such as `rgba(0, 0, 0, 0.05)`, loses its tint.
+- On a page shorter than the window, a centered background image moves to the middle of the window.
+- In Safari, a fixed bar in the space that `margin-top` on `<html>` leaves free is missing at the top of the page. Use `padding-top` instead.
+- Perfect Dark notices a background that comes with a new `<style>` or `<link>` after the page has loaded. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, part or all of the new color is missing. If the page had no background before, a color on the `<body>` covers only the `<body>` and not the rest of the window. A color on `<html>`, or on a `<body>` that already had an image or a translucent color, doesn't show at all.
+
+**Dialogs and "keep" elements**
 
 - Dialog backdrops aren't converted in Chrome and Safari. A dark backdrop still darkens the page. In Firefox the backdrop turns with the page, so a dark one becomes a light veil.
-- Some pages have no background color when they load and get one later. Perfect Dark notices a background that comes with a new `<style>` or `<link>`. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, part or all of the new color is missing. On the `<body>`, it covers only the `<body>` and not the rest of the window. On `<html>`, it usually doesn't show at all, because Perfect Dark's own background wins.
+- An element with `position: fixed` inside a "keep" element is placed relative to that element, not to the window.
+- In Chrome and Safari, elements with their own `view-transition-name` show their original colors for a moment during a view transition.
+
+**Embedded content and web components**
+
+- Embedded pages (`<iframe>`) and `<canvas>` elements turn with the page, and so do the photos in them. Mark them "keep" to prevent that.
+- An embedded page that also uses Perfect Dark is converted twice, so on a dark page it turns light again. Mark the `<iframe>` "keep".
+- Photos and videos in the shadow root of a web component turn with the page, because Perfect Dark's styles don't reach into it. Marking the photo itself does nothing there. Mark the component's own element "keep", as in `<my-gallery data-perfect-dark="keep">`. That covers everything in the component, not only its photos.
+- A modal dialog that opens inside a shadow root isn't converted in Chrome and Safari.
 
 **Speed**
 
 - The filter gives the browser more work than an unfiltered page. Speed was measured on one Mac only, and scrolling smoothness couldn't be measured. Try your longest page before you rely on it.
 
+## Browsers
+
+Perfect Dark needs Chrome or Edge 88, Safari 16.4 or Firefox 101, or a later version. These numbers come from compatibility tables. The oldest versions weren't tested.
+
+The tests use Playwright's versions of Chromium, WebKit (Safari's engine) and Firefox. The regular Chrome, Safari and Firefox apps haven't been tested yet, and neither have iPhone and iPad.
+
 ## Run the tests
+
+The tests need Node.js 22.18 or later. If you use version 23, they need 23.6 or later.
 
 ```sh
 npm install
@@ -166,7 +195,7 @@ npm test
 
 `npm run test:speed` measures how long filtered pages take to draw. It opens browser windows, which have to stay visible while it runs.
 
-The tests use Playwright's versions of Chromium, WebKit (Safari's engine) and Firefox. The regular Chrome, Safari and Firefox apps haven't been tested yet, and neither have iPhone and iPad.
+On one Mac, tests that click failed in WebKit while the display was off, and passed with the display on.
 
 ## What comes next
 
