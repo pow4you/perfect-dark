@@ -54,6 +54,6 @@ npm run test:unit
 npm run test:browser
 ```
 
-`npm run test:speed` measures scrolling. It opens browser windows, which have to stay visible while it runs.
+`npm run test:speed` measures how fast filtered pages scroll and redraw. It opens browser windows, which have to stay visible while it runs.
 
 The tests use Playwright's versions of Chromium, WebKit (Safari's engine) and Firefox. The regular Chrome, Safari and Firefox apps haven't been tested yet, and neither have iPhone and iPad.
