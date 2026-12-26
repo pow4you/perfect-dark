@@ -1,0 +1,21 @@
+<!-- Perfect Dark's icon: a yellow sun in front of the dark, whose remainder is a crescent moon.
+     Same circle (r 488) and line thickness (155) as Git Manager's icon. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Perfect Dark">
+  <defs>
+    <clipPath id="disc"><circle cx="512" cy="512" r="488" /></clipPath>
+    <!-- Keeps the blue from showing as a thin edge around the white and yellow. -->
+    <mask id="behind" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff" />
+      <circle cx="379" cy="645" r="454" fill="#000" />
+    </mask>
+    <mask id="line" maskUnits="userSpaceOnUse" x="-200" y="0" width="1224" height="1224">
+      <rect x="-200" width="1224" height="1224" fill="#fff" />
+      <circle cx="379" cy="645" r="299" fill="#000" />
+    </mask>
+  </defs>
+  <circle cx="512" cy="512" r="488" fill="#1b2a72" mask="url(#behind)" />
+  <g clip-path="url(#disc)">
+    <circle cx="379" cy="645" r="455" fill="#ffffff" mask="url(#line)" />
+    <circle cx="379" cy="645" r="300" fill="#ffbe1a" />
+  </g>
+</svg>

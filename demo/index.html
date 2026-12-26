@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Norrin Sound Huts: a Perfect Dark demo</title>
+    <link rel="icon" href="../assets/icon.svg" />
+    <!-- Written by `npm run build`. -->
+    <script src="../dist/perfect-dark.js"></script>
+    <style>
+      :root {
+        --ink: #1f2328;
+        --soft: #57606a;
+        --line: #d8dee4;
+        --panel: #f6f8fa;
+        --link: #0969da;
+        --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: var(--ink);
+        font: 17px/1.6 system-ui, sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      dl,
+      dd,
+      figure,
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: var(--serif);
+        font-weight: 600;
+        line-height: 1.15;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(2.5rem, 6.2vw, 4.5rem);
+        letter-spacing: -0.02em;
+        line-height: 1.02;
+      }
+      h2 {
+        font-size: clamp(1.8rem, 3.4vw, 2.5rem);
+        letter-spacing: -0.012em;
+      }
+      h3 {
+        font-size: 1.45rem;
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 0.18em;
+        text-decoration-thickness: 1px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 6px;
+      }
+      code {
+        font: 0.92em ui-monospace, Menlo, Consolas, monospace;
+      }
+      :focus-visible {
+        outline: 2px solid var(--link);
+        outline-offset: 2px;
+      }
+      /* Keeps what the browser scrolls to out from under the bar. */
+      html {
+        scroll-padding-top: 84px;
+      }
+      /* The bar itself is always in view. Without this, the page would move whenever one of its
+         buttons gets the focus. */
+      .modes button {
+        scroll-margin-block: -84px 84px;
+      }
+
+      .wrap {
+        width: min(1120px, 100% - 40px);
+        margin-inline: auto;
+      }
+      .section {
+        padding-block: clamp(56px, 9vw, 112px);
+      }
+      .intro {
+        display: grid;
+        gap: 14px;
+        max-width: 40rem;
+        margin-bottom: clamp(28px, 4vw, 48px);
+      }
+      .soft,
+      figcaption {
+        color: var(--soft);
+      }
+      figcaption {
+        margin-top: 12px;
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      /* What the page says about Perfect Dark, as opposed to what the huts say. */
+      .note {
+        max-width: 46rem;
+        padding-left: 14px;
+        border-left: 3px solid #ffbe1a;
+        color: var(--ink);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .modes {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        border-bottom: 1px solid var(--line);
+        background: #ffffff;
+      }
+      .modes > div {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 60px;
+      }
+      #unbuilt {
+        padding-bottom: 14px;
+      }
+      .modes img {
+        width: 30px;
+        border-radius: 0;
+      }
+      .modes strong {
+        margin-right: auto;
+        font-size: 0.95rem;
+        line-height: 1.2;
+      }
+      .switch {
+        display: flex;
+        padding: 3px;
+        border-radius: 9px;
+        background: #eaeef2;
+      }
+      .switch button {
+        padding: 6px 14px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: var(--ink);
+        font: 500 0.9rem/1.4 system-ui, sans-serif;
+        cursor: pointer;
+      }
+      .switch button:hover {
+        background: #d8dee4;
+      }
+      .switch button[aria-pressed='true'] {
+        background: #1b2a72;
+        color: #ffffff;
+      }
+
+      .site {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 6px 32px;
+        padding-block: 26px;
+      }
+      .site p {
+        font: 600 1.3rem/1.2 var(--serif);
+      }
+      .site nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 24px;
+        font-size: 0.95rem;
+      }
+      .site nav a:not(:hover) {
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      .hero {
+        display: grid;
+        grid-template-columns: 7fr 4fr;
+        align-items: end;
+        gap: 28px 64px;
+        padding-block: clamp(28px, 5vw, 64px) clamp(32px, 4vw, 52px);
+      }
+      .lede {
+        display: grid;
+        gap: 22px;
+        font-size: 1.1rem;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .button {
+        display: inline-block;
+        padding: 10px 18px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        font: 600 0.95rem/1.4 system-ui, sans-serif;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .button:hover {
+        text-decoration: underline;
+      }
+      .blue {
+        background: #0969da;
+        color: #ffffff;
+      }
+      .green {
+        background: #198754;
+        color: #ffffff;
+      }
+      .red {
+        background: #dc3545;
+        color: #ffffff;
+      }
+      .yellow {
+        background: #ffc107;
+        color: #000000;
+      }
+      .plain {
+        border-color: #afb8c1;
+        background: #ffffff;
+        color: var(--ink);
+      }
+
+      .notice {
+        margin-top: 32px;
+        padding: 14px 18px;
+        border: 1px solid #fcd34d;
+        border-radius: 6px;
+        background: #fef3c7;
+        color: #78350f;
+      }
+      .notice a {
+        color: inherit;
+      }
+
+      .huts {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 56px 36px;
+      }
+      .huts li:nth-child(even) {
+        margin-top: 72px;
+      }
+      .huts,
+      .log {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .huts h3 {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 12px;
+        margin: 18px 0 8px;
+      }
+      .huts .soft {
+        margin-top: 8px;
+        font-size: 0.93rem;
+      }
+      .badge {
+        padding: 3px 10px;
+        border-radius: 99px;
+        font: 600 0.8rem/1.4 system-ui, sans-serif;
+      }
+      .open {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .few {
+        background: #fef3c7;
+        color: #78350f;
+      }
+      .full {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .new {
+        background: #0dcaf0;
+        color: #000000;
+      }
+
+      .night {
+        display: grid;
+        align-items: center;
+        min-height: clamp(380px, 46vw, 520px);
+        padding: clamp(24px, 6vw, 72px);
+        border-radius: 6px;
+        background: #14213f url('night.jpg') 62% 50% / cover;
+        color: #ffffff;
+      }
+      .night div {
+        display: grid;
+        justify-items: start;
+        gap: 16px;
+        max-width: 25rem;
+      }
+      .night .button {
+        margin-top: 6px;
+        background: #ffffff;
+        color: #1f2328;
+      }
+      .night + .note {
+        margin-top: 20px;
+      }
+
+      .walk {
+        display: grid;
+        grid-template-columns: 5fr 6fr;
+        gap: 40px 64px;
+      }
+      .prose {
+        display: grid;
+        align-content: start;
+        gap: 18px;
+      }
+      .walk figure {
+        margin-block: 14px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.95rem;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        padding: 11px 12px 11px 0;
+        border-bottom: 1px solid var(--line);
+        text-align: right;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      th:last-child,
+      td:last-child {
+        padding-right: 0;
+      }
+      thead th {
+        color: var(--soft);
+        font-size: 0.85rem;
+        font-weight: 500;
+      }
+
+      .shed {
+        display: grid;
+        grid-template-columns: 7fr 4fr;
+        align-items: center;
+        gap: 32px 56px;
+      }
+
+      .panel {
+        background: var(--panel);
+      }
+      .log {
+        display: grid;
+        gap: clamp(48px, 7vw, 80px);
+      }
+      .log li {
+        display: grid;
+        grid-template-columns: 6fr 5fr;
+        align-items: center;
+        gap: 24px 56px;
+      }
+      .log li:nth-child(even) img {
+        order: 1;
+      }
+      .log li:nth-child(even) {
+        grid-template-columns: 5fr 6fr;
+      }
+      .log h3 {
+        margin-bottom: 10px;
+      }
+      .log .soft {
+        margin-bottom: 8px;
+        font-size: 0.9rem;
+      }
+
+      .book {
+        display: grid;
+        grid-template-columns: 7fr 4fr;
+        align-items: start;
+        gap: 48px 56px;
+      }
+      form {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+      }
+      .wide {
+        grid-column: 1 / -1;
+      }
+      label,
+      legend {
+        display: block;
+        padding: 0;
+        font-size: 0.93rem;
+        font-weight: 600;
+      }
+      input,
+      select,
+      textarea {
+        accent-color: var(--link);
+        font: inherit;
+      }
+      input:not([type='radio'], [type='checkbox']),
+      select,
+      textarea {
+        display: block;
+        width: 100%;
+        min-height: 46px;
+        margin-top: 6px;
+        padding: 9px 12px;
+        border: 1px solid #8c959f;
+        border-radius: 6px;
+        background: #ffffff;
+        color: var(--ink);
+      }
+      ::placeholder {
+        color: #6b7280;
+        opacity: 1;
+      }
+      select {
+        appearance: none;
+        padding-right: 36px;
+        background: #ffffff
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%231f2328' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E")
+          right 14px center no-repeat;
+      }
+      .choice {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        font-weight: 400;
+      }
+      .choice input {
+        width: 18px;
+        height: 18px;
+        margin: 0;
+      }
+      .card {
+        display: grid;
+        gap: 16px;
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #ffffff;
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+      }
+      .card h3 {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .card .actions {
+        gap: 8px;
+      }
+      .card .button {
+        padding: 9px 11px;
+        font-size: 0.88rem;
+      }
+      .card [role='status']:empty {
+        margin-top: -16px;
+      }
+
+      dialog {
+        width: min(480px, 100% - 32px);
+        padding: 0;
+        border: 0;
+        border-radius: 12px;
+        background: #ffffff;
+        color: var(--ink);
+        box-shadow: 0 16px 48px rgb(0 0 0 / 0.28);
+      }
+      dialog::backdrop {
+        background: rgb(31 35 40 / 0.5);
+      }
+      dialog img {
+        aspect-ratio: 2;
+        border-radius: 12px 12px 0 0;
+        object-fit: cover;
+      }
+      dialog form {
+        display: grid;
+        grid-template-columns: 1fr;
+        padding: 24px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px 24px;
+      }
+      dt {
+        color: var(--soft);
+      }
+
+      .thanks {
+        display: grid;
+        grid-template-columns: 330px 1fr;
+        align-items: center;
+        gap: 28px 64px;
+        padding-block: 56px;
+      }
+      .thanks img {
+        width: 264px;
+        border-radius: 0;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        color: var(--soft);
+        font-size: 0.93rem;
+      }
+      footer .wrap {
+        padding-block: 32px 56px;
+      }
+
+      @media (max-width: 760px) {
+        body {
+          font-size: 16px;
+        }
+        .hero,
+        .huts,
+        .walk,
+        .shed,
+        .log li,
+        .log li:nth-child(even),
+        .book,
+        .thanks {
+          grid-template-columns: 1fr;
+        }
+        .huts li:nth-child(even) {
+          margin-top: 0;
+        }
+        .huts {
+          gap: 44px;
+        }
+        .log li:nth-child(even) img {
+          order: 0;
+        }
+        .switch button {
+          padding-inline: 11px;
+        }
+        .night {
+          align-items: start;
+          min-height: 540px;
+          background-position: 88% 50%;
+        }
+        .card,
+        dialog form {
+          padding: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="modes">
+      <div class="wrap">
+        <img src="../assets/icon.svg" alt="" width="30" height="30" />
+        <strong>Perfect Dark</strong>
+        <div class="switch" role="group" aria-label="Page colors">
+          <button type="button" value="auto" aria-pressed="true">Auto</button>
+          <button type="button" value="light" aria-pressed="false">Light</button>
+          <button type="button" value="dark" aria-pressed="false">Dark</button>
+        </div>
+      </div>
+      <p class="wrap" id="unbuilt" hidden>The script is missing. Run <code>npm run build</code>, then reload this page.</p>
+    </div>
+
+    <header class="wrap site">
+      <p>Norrin Sound Huts</p>
+      <nav aria-label="Site">
+        <a href="#huts">The huts</a>
+        <a href="#path">Walking in</a>
+        <a href="#log">Hut log</a>
+        <a href="#book">Book</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="wrap">
+        <div class="hero">
+          <h1>Four huts, one path, no road in</h1>
+          <div class="lede">
+            <p>Take the morning ferry, follow the shore and light the stove. Every hut has six beds, dry firewood and a view of the water.</p>
+            <p class="actions">
+              <a class="button blue" href="#book">Book a hut</a>
+              <a class="button plain" href="#path">See the path</a>
+            </p>
+          </div>
+        </div>
+        <figure>
+          <img src="sound.jpg" width="1440" height="756" alt="A red hut on a grassy point in a calm sound, with snowy mountains behind it" />
+          <figcaption>Norrin Sound from the morning ferry. The red hut is the warden's. Yours are farther along.</figcaption>
+        </figure>
+        <p class="notice"><strong>The ferry leaves earlier from March 1.</strong> The morning boat goes at 7:40 instead of 8:10. <a href="#path">Plan your walk</a></p>
+      </div>
+
+      <section class="wrap section" id="huts">
+        <div class="intro">
+          <h2>The huts</h2>
+          <p>They stand about half a day apart, so you can stay in one or walk between all four. A night costs €42 per person, and children under 12 sleep free.</p>
+        </div>
+        <ul class="huts">
+          <li>
+            <img src="wood.jpg" width="1080" height="720" alt="A hut with lit windows in a clearing among fir trees in fog" />
+            <h3>Wood Hut <span class="badge few">2 nights left</span></h3>
+            <p>In the firs and out of the wind. It is the first hut on the path and the easiest one to reach with children.</p>
+            <p class="soft">2 hours from the pier. <a href="#book">Book Wood Hut</a></p>
+          </li>
+          <li>
+            <img src="strand.jpg" width="1080" height="720" alt="A dark hut with lit windows above a beach under a pink evening sky" />
+            <h3>Strand Hut <span class="badge full">Full until May</span></h3>
+            <p>Right above the beach at the mouth of the sound. The big window looks west, so supper tends to run late.</p>
+            <p class="soft">5 hours from the pier. <a href="#book">Join the waiting list</a></p>
+          </li>
+          <li>
+            <img src="tarn.jpg" width="1080" height="720" alt="A small wooden hut beside a mountain lake under a blue sky" />
+            <h3>Tarn Hut <span class="badge open">Open</span></h3>
+            <p>On the upper lake, with the mountains just behind. There is a rowing boat, and the swimming is short and cold.</p>
+            <p class="soft">8 hours from the pier. <a href="#book">Book Tarn Hut</a></p>
+          </li>
+          <li>
+            <img src="ridge.jpg" width="1080" height="720" alt="A hut on a grassy ridge above a valley full of cloud, in low sunlight" />
+            <h3>Ridge Hut <span class="badge new">New stove</span></h3>
+            <p>Above the clouds on a good morning and inside them on the others. Carry up your own water in a dry summer.</p>
+            <p class="soft">11 hours from the pier. <a href="#book">Book Ridge Hut</a></p>
+          </li>
+        </ul>
+      </section>
+
+      <section class="wrap">
+        <div class="night" data-perfect-dark="keep">
+          <div>
+            <h2>Night walks</h2>
+            <p>On clear nights from October to March, the warden leads a slow hour along the ridge with the lamps off. Bring a coat and something hot to drink.</p>
+            <a class="button" href="#book">Join a walk</a>
+          </div>
+        </div>
+        <p class="note">This panel is marked <code>data-perfect-dark="keep"</code>. Its photo is a CSS background, which would otherwise turn with the page. The panel and the text on it look the same in light and dark.</p>
+      </section>
+
+      <section class="wrap section walk" id="path">
+        <div class="prose">
+          <h2>Walking in</h2>
+          <p>The path starts behind the ferry shed and keeps the water on your left all the way to Strand Hut. After that it climbs. Blue marks show the way, and there is a <a href="#huts">hut</a> before every long stretch.</p>
+          <p>You need boots, a sleeping bag and food. The huts have pans, plates and a shelf of things other people left behind. Tell the warden when you set off, and <a href="#log">read the hut log</a> for what the last walkers found.</p>
+          <figure>
+            <img src="sand.jpg" width="1080" height="720" alt="Wind ripples running across a sand dune in low sun" />
+            <figcaption>The dunes at Strand. The wind redraws them every night.</figcaption>
+          </figure>
+        </div>
+        <div class="prose">
+          <figure>
+            <img src="evening.jpg" width="1080" height="720" alt="Mountains falling to the sea in hazy evening light" />
+            <figcaption>The view back from the headland, an hour before Strand Hut.</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Stage</th>
+                <th scope="col">Length</th>
+                <th scope="col">Climb</th>
+                <th scope="col">Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Pier to Wood Hut</td>
+                <td>6 km</td>
+                <td>90 m</td>
+                <td>2 h</td>
+              </tr>
+              <tr>
+                <td>Wood to Strand</td>
+                <td>10 km</td>
+                <td>60 m</td>
+                <td>3 h</td>
+              </tr>
+              <tr>
+                <td>Strand to Tarn</td>
+                <td>8 km</td>
+                <td>420 m</td>
+                <td>3 h</td>
+              </tr>
+              <tr>
+                <td>Tarn to Ridge</td>
+                <td>7 km</td>
+                <td>560 m</td>
+                <td>3 h</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="wrap shed">
+        <img src="floats.jpg" width="1080" height="720" alt="Bright red and yellow fishing floats hanging on a gray board wall" />
+        <div class="prose">
+          <h2>The boat shed</h2>
+          <p>Old floats mark the shed beside Strand Hut. The key is on the hook behind the yellow one, and the oars are under the roof.</p>
+          <p class="note">This photo is the hardest case on the page. In dark mode, its strong red and yellow come back duller. Filtering twice can't restore them.</p>
+        </div>
+      </section>
+
+      <section class="section" id="log">
+        <div class="wrap">
+          <div class="intro">
+            <h2>From the hut log</h2>
+            <p>Every hut has a book on the table. These are from this winter.</p>
+          </div>
+          <ol class="log">
+            <li>
+              <img src="winter.jpg" width="1080" height="720" alt="The hut by the lake at dusk with snow on the ground and its windows lit" />
+              <div>
+                <h3>First snow at Tarn</h3>
+                <p class="soft">December 4, Tarn Hut</p>
+                <p>It started at lunch and had covered the boat by three. We burned more wood than we should have. There is a new stack under the north wall, so please start with the old one.</p>
+              </div>
+            </li>
+            <li>
+              <img src="mug.jpg" width="1080" height="720" alt="A chipped white enamel mug beside a folded blanket on a wooden table in the sun" />
+              <div>
+                <h3>Coffee outside, in December</h3>
+                <p class="soft">December 11, Wood Hut</p>
+                <p>No wind at all this morning. The chipped mug is still the best one. If you find a gray glove by the door, it belongs to Tomas and he would like it back.</p>
+              </div>
+            </li>
+            <li>
+              <img src="moon.jpg" width="1080" height="720" alt="A full moon over open sea, with thin clouds and a bright track on the water" />
+              <div>
+                <h3>Bright enough to read by</h3>
+                <p class="soft">December 19, Strand Hut</p>
+                <p>The moon came up over the water at five and we never lit the lamp. Two seals stayed near the rocks until midnight. Leave the curtains open if the sky is clear.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="panel section" id="book">
+        <div class="wrap book">
+          <div>
+            <div class="intro">
+              <h2>Book a hut</h2>
+              <p>Tell us when you want to come. You pay the warden when you arrive.</p>
+            </div>
+            <form id="booking">
+              <label>Name <input name="name" autocomplete="off" placeholder="First and last name" required /></label>
+              <label>Email <input name="email" type="email" autocomplete="off" placeholder="you@example.com" required /></label>
+              <label
+                >Hut
+                <select name="hut">
+                  <option value="tarn">Tarn Hut</option>
+                  <option value="wood">Wood Hut</option>
+                  <option value="ridge">Ridge Hut</option>
+                </select>
+              </label>
+              <label>Nights <input name="nights" type="number" min="1" max="6" value="2" required /></label>
+              <fieldset>
+                <legend>Ferry</legend>
+                <label class="choice"><input type="radio" name="ferry" value="morning" checked /> Morning</label>
+                <label class="choice"><input type="radio" name="ferry" value="afternoon" /> Afternoon</label>
+              </fieldset>
+              <fieldset>
+                <legend>Extras</legend>
+                <label class="choice"><input type="checkbox" name="linen" checked /> Bed linen</label>
+                <label class="choice"><input type="checkbox" name="walk" /> A night walk</label>
+              </fieldset>
+              <label class="wide">Anything the warden should know? <textarea name="message" rows="3"></textarea></label>
+              <p class="wide actions">
+                <button class="button blue">Check your booking</button>
+                <button class="button plain" type="reset">Clear</button>
+              </p>
+            </form>
+          </div>
+
+          <aside class="card" aria-label="Your next stay">
+            <h3>Your next stay <span class="badge open">Paid</span></h3>
+            <dl>
+              <dt>Hut</dt>
+              <dd>Wood Hut</dd>
+              <dt>Arrive</dt>
+              <dd>February 12</dd>
+              <dt>Leave</dt>
+              <dd>February 14</dd>
+            </dl>
+            <p class="actions" id="stay">
+              <button class="button green" type="button">Check in</button>
+              <button class="button yellow" type="button">Change dates</button>
+              <button class="button red" type="button">Cancel stay</button>
+            </p>
+            <p class="soft" role="status"></p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="wrap thanks">
+        <img src="path-trust.png" width="660" height="192" alt="Norrin Path Wardens' Trust" data-perfect-dark="flip" />
+        <div class="prose">
+          <p>The path is kept open by volunteers from the Norrin Path Wardens' Trust.</p>
+          <p class="note">Their logo is black on a transparent background, saved as a PNG. Perfect Dark would take it for a photo and leave it black. It is marked <code>data-perfect-dark="flip"</code>, so it turns white in dark mode.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="wrap">Norrin Sound Huts doesn't exist. This page is the demo of Perfect Dark, and a program drew the pictures.</p>
+    </footer>
+
+    <dialog id="check" aria-labelledby="check-title">
+      <img src="tarn.jpg" width="1080" height="720" alt="" />
+      <form method="dialog">
+        <h2 id="check-title">Is this right?</h2>
+        <dl>
+          <dt>Hut</dt>
+          <dd data-field="hut"></dd>
+          <dt>Nights</dt>
+          <dd data-field="nights"></dd>
+          <dt>Name</dt>
+          <dd data-field="name"></dd>
+        </dl>
+        <p class="soft">This is a demo, so nothing is sent.</p>
+        <p class="actions">
+          <button class="button green">Confirm</button>
+          <button class="button plain">Go back</button>
+        </p>
+      </form>
+    </dialog>
+
+    <script>
+      const modes = document.querySelectorAll('.switch button');
+      for (const button of modes) {
+        button.addEventListener('click', () => {
+          window.perfectDark.set(button.value);
+          for (const other of modes) other.setAttribute('aria-pressed', String(other === button));
+        });
+      }
+      document.getElementById('unbuilt').hidden = Boolean(window.perfectDark);
+
+      const booking = document.getElementById('booking');
+      const check = document.getElementById('check');
+      booking.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const { hut, nights, name } = booking.elements;
+        check.querySelector('img').src = `${hut.value}.jpg`;
+        check.querySelector('[data-field="hut"]').textContent = hut.selectedOptions[0].text;
+        check.querySelector('[data-field="nights"]').textContent = nights.value;
+        check.querySelector('[data-field="name"]').textContent = name.value;
+        check.showModal();
+      });
+
+      document.getElementById('stay').addEventListener('click', ({ target }) => {
+        if (target.matches('button')) document.querySelector('[role="status"]').textContent = 'This is a demo, so nothing changed.';
+      });
+    </script>
+  </body>
+</html>

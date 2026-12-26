@@ -1,0 +1,31 @@
+{
+  "name": "perfect-dark",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/perfect-dark.d.mts",
+      "import": "./dist/perfect-dark.mjs"
+    },
+    "./perfect-dark.js": "./dist/perfect-dark.js"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && npm run test:unit && npm run test:browser",
+    "test:unit": "node --test 'tests/unit/*.test.ts'",
+    "test:browser": "playwright test tests/browser",
+    "test:speed": "playwright test tests/speed --headed --workers=1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
+    "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.1.2"
+  }
+}
