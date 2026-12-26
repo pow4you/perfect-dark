@@ -49,9 +49,9 @@ export function testPage({ head = '', body = '', background = '', rows = 0 } = {
   return `<!doctype html><html><head><meta charset="utf-8"><style>${style}</style>${head}</head><body>${body}${filler}</body></html>`;
 }
 
-/** Serves `html` from a made-up origin and loads it. */
-export async function openPage(page: Page, html: string): Promise<void> {
-  await page.route(ORIGIN, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+/** Serves `html` from a made-up origin and loads it, with any extra response `headers`. */
+export async function openPage(page: Page, html: string, headers: Record<string, string> = {}): Promise<void> {
+  await page.route(ORIGIN, (route) => route.fulfill({ contentType: 'text/html', headers, body: html }));
   await page.goto(ORIGIN);
 }
 

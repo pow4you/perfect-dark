@@ -2,13 +2,15 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { build } from 'esbuild';
 import type { Options, PerfectDark } from '../../src/index.ts';
-import { BARE_ATTRIBUTE, ON_ATTRIBUTE } from '../../src/rules.ts';
+import { BARE_ATTRIBUTE, ON_ATTRIBUTE, SVG_ATTRIBUTE } from '../../src/rules.ts';
 import { converted, engineKind, expectColor, openPage, pixel, testPage } from '../helpers/page.ts';
 
 declare global {
   interface Window {
     PerfectDark: { install(options?: Options): PerfectDark };
     perfectDark: PerfectDark;
+    /** Set by one test's page script. */
+    bareThen?: boolean;
   }
 }
 
@@ -162,18 +164,28 @@ for (const { name, css } of [
   });
 }
 
-// Each of these adds the background at a time when only one of the later checks can see it.
-for (const { name, when } of [
-  { name: 'before DOMContentLoaded', when: "document.addEventListener('readystatechange', add, { once: true })" },
-  { name: 'between DOMContentLoaded and load', when: "document.addEventListener('DOMContentLoaded', add)" },
-]) {
-  test(`a background that arrives ${name} is noticed`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'dark' });
-    const late = script(`const add = () => { document.body.style.background = '#f3f4f6'; }; ${when};`);
-    await openPage(page, testPage({ head: installScript() + late, rows: 3 }));
-    await isBare(page, false);
-  });
-}
+// The background is added between the first check and the one on DOMContentLoaded, and the page
+// is read right after that one, before the check on load could make up for it.
+test('a background that arrives while the page is parsed is noticed at DOMContentLoaded', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const late = script(`
+    const root = document.documentElement;
+    const add = () => { document.body.style.background = '#f3f4f6'; };
+    document.addEventListener('readystatechange', add, { once: true });
+    document.addEventListener('DOMContentLoaded', () => { window.bareThen = root.hasAttribute('${BARE_ATTRIBUTE}'); });
+  `);
+  await openPage(page, testPage({ head: installScript() + late, rows: 3 }));
+  expect(await page.evaluate(() => window.bareThen)).toBe(false);
+});
+
+test('a background that arrives between DOMContentLoaded and load is noticed', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const late = script(`
+    document.addEventListener('DOMContentLoaded', () => { document.body.style.background = '#f3f4f6'; });
+  `);
+  await openPage(page, testPage({ head: installScript() + late, rows: 3 }));
+  await isBare(page, false);
+});
 
 test('the background is checked again when the filter turns on', async ({ page }) => {
   await openInstalled(page, { system: 'dark', background: '' });
@@ -185,3 +197,95 @@ test('the background is checked again when the filter turns on', async ({ page }
   });
   await isBare(page, false);
 });
+
+/** How many SVG elements the library should have added. */
+const sprites = async (page: Page) => ((await engineKind(page)) === 'svg' ? 1 : 0);
+
+const sheetCount = (page: Page) => page.evaluate(() => document.adoptedStyleSheets.length);
+
+test('the SVG filter is added only where it is used', async ({ page }) => {
+  await openInstalled(page, { system: 'dark' });
+  await expect(page.locator('svg')).toHaveCount(await sprites(page));
+  await expect(page.locator(`html > svg[${SVG_ATTRIBUTE}]`)).toHaveCount(await sprites(page));
+});
+
+test('a second install returns the first object and changes nothing', async ({ page }) => {
+  await openInstalled(page);
+  // The library is loaded again first, as when a page holds two copies of it.
+  await page.addScriptTag({ content: library });
+  const same = await page.evaluate(() => window.PerfectDark.install({ site: 'dark', mode: 'dark' }) === window.perfectDark);
+  expect(same).toBe(true);
+  await expectState(page, 'light', false);
+  await expect(page.locator(`svg[${SVG_ATTRIBUTE}]`)).toHaveCount(await sprites(page));
+  expect(await sheetCount(page)).toBe(1);
+});
+
+test("the page's own adopted stylesheets are kept", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const own = script(`
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync('body { margin-top: 7px }');
+    document.adoptedStyleSheets = [sheet];
+  `);
+  await openPage(page, testPage({ body: own + installScript() }));
+  expect(await sheetCount(page)).toBe(2);
+  await expect(page.locator('body')).toHaveCSS('margin-top', '7px');
+  expectColor(await blank(page), '#000000');
+});
+
+test('a replaced body is still converted', async ({ page }) => {
+  await openInstalled(page, { system: 'dark' });
+  await page.evaluate(() => document.body.replaceWith(document.createElement('body')));
+  expectColor(await blank(page), '#000000');
+});
+
+test('install from a script in the head works', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await openPage(page, testPage({ head: installScript(), background: '#ffffff' }));
+  await expect(page.locator('body')).toHaveCount(1);
+  await expect(page.locator(`html > svg[${SVG_ATTRIBUTE}]`)).toHaveCount(await sprites(page));
+  expectColor(await blank(page), '#000000');
+});
+
+test("a security policy that forbids styles doesn't stop it", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const html = testPage({ body: installScript() });
+  await openPage(page, html, { 'content-security-policy': "style-src 'none'" });
+  // The page's own style element is refused, which shows that the policy is in force.
+  await expect(page.locator('body')).toHaveCSS('margin-top', '8px');
+  // Before the screenshot, because Playwright adds styles of its own to take one.
+  await expect(page.locator('[style]')).toHaveCount(0);
+  expectColor(await blank(page), '#000000');
+});
+
+test('set() with an unknown mode throws and changes nothing', async ({ page }) => {
+  await openInstalled(page, { system: 'dark' });
+  const thrown = await page.evaluate(() => {
+    try {
+      window.perfectDark.set('blue' as 'dark');
+    } catch (error) {
+      return (error as Error).name;
+    }
+  });
+  expect(thrown).toBe('TypeError');
+  await expectState(page, 'dark', true);
+});
+
+for (const options of [{ mode: 'blue' }, { site: 'blue' }]) {
+  test(`install(${JSON.stringify(options)}) throws and leaves the page alone`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openPage(page, testPage({ body: script(library) }));
+    const before = await page.evaluate(() => document.documentElement.outerHTML);
+    const thrown = await page.evaluate((bad) => {
+      try {
+        window.PerfectDark.install(bad as object);
+      } catch (error) {
+        return (error as Error).name;
+      }
+    }, options);
+    expect(thrown).toBe('TypeError');
+    expect(await page.evaluate(() => document.documentElement.outerHTML)).toBe(before);
+    expect(await sheetCount(page)).toBe(0);
+    expectColor(await blank(page), '#ffffff');
+  });
+}
