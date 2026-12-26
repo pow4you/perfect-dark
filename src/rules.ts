@@ -11,7 +11,10 @@ export const SVG_ATTRIBUTE = 'data-perfect-dark-svg';
 
 const SVG_ADDRESS = '[src$=".svg" i], [src*=".svg?" i], [src*=".svg#" i], [src^="data:image/svg" i]';
 
-/** Elements Chromium and WebKit draw outside the page filter. Firefox's page filter covers them. */
+/**
+ * Elements drawn outside the filters of the elements around them. Chromium and WebKit draw them
+ * outside the page filter too; Firefox's page filter covers them.
+ */
 const OUTSIDE_PAGE = [':modal', ':popover-open', ':fullscreen'];
 
 /** The page CSS. It does nothing until `ON_ATTRIBUTE` is set. */
@@ -24,14 +27,19 @@ export function buildRules(kind: FilterKind): string {
   // Photos, videos and "keep" elements get the filter a second time, which cancels the page's.
   // SVG images are taken for logos and drawings, which should turn with the page.
   // Inside a "keep" element, that element has already done it.
-  const exempt = ['[data-perfect-dark="flip"]', '[data-perfect-dark="keep"] *'];
+  const inKeep = '[data-perfect-dark="keep"] *';
+  const exempt = ['[data-perfect-dark="flip"]', inKeep];
   // Outside the page filter there is nothing to cancel.
   if (svg) exempt.push(...OUTSIDE_PAGE);
+  const outside = `:is(${OUTSIDE_PAGE.join(', ')})`;
   const selectors = [
     `${on} :is(img:not(${SVG_ADDRESS}), video, [data-perfect-dark="keep"]):not(${exempt.join(', ')})`,
+    svg
+      ? // Everything else out there gets its one pass here, unless a "keep" element contains it.
+        `${on} ${outside}:not(img, video, [data-perfect-dark="keep"], ${inKeep})`
+      : // Firefox draws these outside their "keep" element's filter but inside the page's.
+        `${on} [data-perfect-dark="keep"] ${outside}`,
   ];
-  // Everything else out there gets its one pass here.
-  if (svg) selectors.push(`${on} :is(${OUTSIDE_PAGE.join(', ')}):not(img, video, [data-perfect-dark="keep"])`);
 
   return `svg[${SVG_ATTRIBUTE}] { position: absolute; width: 0; height: 0; }
 @media not print {

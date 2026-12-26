@@ -12,6 +12,7 @@ import {
   openPage,
   photoDataUrl,
   pixel,
+  restored,
   testPage,
 } from '../helpers/page.ts';
 
@@ -36,6 +37,12 @@ async function openRules(page: Page, options: Options = {}): Promise<FilterKind>
   await openPage(page, html.replace('<html>', `<html ${attributes}>`));
   return kind;
 }
+
+/**
+ * How to expect a photo or "keep" element outside the page filter: with no pass at all, except in
+ * Firefox, whose page filter still covers it, so there it gets two.
+ */
+const keptKind = (kind: FilterKind) => (kind === 'svg' ? undefined : kind);
 
 const decode = (image: Locator) => image.evaluate((img: HTMLImageElement) => img.decode());
 
@@ -172,9 +179,7 @@ test('a fullscreen photo keeps its colors', async ({ page }) => {
   expectColor(await blank(page), '#000000');
   await enterFullscreen(page, 'img');
   // The photo is scaled to the height of the 1280 x 800 viewport and centered.
-  // Outside the page filter the photo gets no pass at all, so it shows its exact colors. In
-  // Firefox the page filter still covers it, so there it gets two, like any other photo.
-  await expectPhoto(page, { left: 240, size: 800, kind: kind === 'svg' ? undefined : kind });
+  await expectPhoto(page, { left: 240, size: 800, kind: keptKind(kind) });
 });
 
 test('a fullscreen element is converted', async ({ page }) => {
@@ -182,4 +187,41 @@ test('a fullscreen element is converted', async ({ page }) => {
   const kind = await openRules(page, { body });
   await enterFullscreen(page, '#panel');
   expectColor(await pixel(page, 640, 400), converted('#ffc107', kind));
+});
+
+// "keep" covers what its element contains, also what is drawn outside the page filter.
+const inKeep = (content: string) => `<div data-perfect-dark="keep">${content}</div>`;
+
+for (const { name, body, selector, open } of [
+  {
+    name: 'a modal dialog',
+    body: `<dialog>${PHOTO}</dialog>`,
+    selector: 'dialog',
+    open: (element: HTMLElement) => (element as HTMLDialogElement).showModal(),
+  },
+  {
+    name: 'a popover',
+    body: `<div popover>${PHOTO}</div>`,
+    selector: '[popover]',
+    open: (element: HTMLElement) => element.showPopover(),
+  },
+]) {
+  test(`${name} inside a "keep" element keeps its colors, and so does its photo`, async ({ page }) => {
+    const kind = await openRules(page, { head: overlayStyle('#ffc107'), body: inKeep(body) });
+    await page.locator(selector).evaluate(open);
+    await decode(page.locator('img'));
+    const kept = keptKind(kind);
+    expectColor(await pixel(page, 640, 400), kept ? restored('#ffc107', kept) : '#ffc107');
+    const box = (await page.locator('img').boundingBox())!;
+    await expectPhoto(page, { left: box.x, top: box.y, kind: kept });
+    expectColor(await blank(page), '#000000');
+  });
+}
+
+test('a fullscreen photo inside a "keep" element keeps its colors', async ({ page }) => {
+  const kind = await openRules(page, { body: inKeep(PHOTO) });
+  await decode(page.locator('img'));
+  expectColor(await blank(page), '#000000');
+  await enterFullscreen(page, 'img');
+  await expectPhoto(page, { left: 240, size: 800, kind: keptKind(kind) });
 });
