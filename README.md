@@ -7,8 +7,96 @@
 
 Perfect Dark turns a light page dark, or a dark page light, with one filter. You don't write a second theme or change your styles: the filter converts the page as the browser draws it. Colors keep their hue, and common text and button colors stay readable.
 
-> [!NOTE]
-> Perfect Dark is still being built. The color filter works; the script that adds it to a page doesn't exist yet, so there is nothing to install.
+You add one script to your page. Photos and videos keep their own colors, and the page follows the visitor's system setting or a button on your site.
+
+## Set it up
+
+Perfect Dark isn't on npm. For now, build the script yourself. You need Node.js. In a copy of this repository, run:
+
+```sh
+npm install
+npm run build
+```
+
+Copy `dist/perfect-dark.js` to your site and load it in the `<head>` of your page:
+
+```html
+<script src="perfect-dark.js"></script>
+```
+
+That is the whole setup. A visitor whose system is set to dark now sees a dark page. Keep the tag in the `<head>`, without `defer` or `async`. Otherwise the page can show its original colors for a moment.
+
+To see it on a finished page, build the script and open [`demo/index.html`](demo/index.html) in your browser. It needs no server.
+
+## Settings
+
+You can set two things on the script tag:
+
+| Attribute | Values | Meaning |
+|---|---|---|
+| `data-site` | `light` (default), `dark` | How your site looks without Perfect Dark |
+| `data-mode` | `auto` (default), `light`, `dark` | How visitors see it. `auto` follows their system setting |
+
+If your site is already dark, say so. Visitors who prefer light then get a light page:
+
+```html
+<script src="perfect-dark.js" data-site="dark"></script>
+```
+
+The script also adds `perfectDark` to the page, so your own code can switch:
+
+| Code | What it does |
+|---|---|
+| `perfectDark.set(mode)` | Switches to `'auto'`, `'light'` or `'dark'`. Any other value throws a `TypeError` |
+| `perfectDark.current` | Tells you what is showing: `'light'` or `'dark'` |
+
+This button switches between light and dark:
+
+```html
+<button type="button" onclick="perfectDark.set(perfectDark.current === 'dark' ? 'light' : 'dark')">
+  Light or dark
+</button>
+```
+
+Perfect Dark doesn't remember what a visitor chose. If the choice should last, save it on your site and call `set()` on the next page.
+
+Printed pages always use the original colors.
+
+## Photos, videos and logos
+
+- **Photos and videos keep their colors.** This covers every `<img>` and `<video>`, also those you add later. They sit inside the filtered page, so they get the filter a second time, which cancels the first.
+- **SVG images turn with the page,** because most of them are logos and icons. Perfect Dark recognizes them by an address that ends in `.svg` or starts with `data:image/svg`.
+
+If that is wrong for an element, mark it:
+
+```html
+<!-- Keeps its colors, along with everything inside it. -->
+<div data-perfect-dark="keep" style="background: #ffffff; color: #000000">
+  Black on white, also on a dark page.
+</div>
+
+<!-- Turns with the page. A black logo on a transparent background becomes white. -->
+<img src="logo.png" alt="Our logo" data-perfect-dark="flip" />
+```
+
+Give a "keep" element that contains text its own background, as above. Without one, its dark text ends up on the dark page and can't be read.
+
+## Use it as an ES module
+
+The build also writes `dist/perfect-dark.mjs` and its TypeScript types, `dist/index.d.ts`. The module doesn't start by itself. Call `install`:
+
+```js
+import { install } from './perfect-dark.mjs';
+
+const perfectDark = install({ site: 'light', mode: 'auto' });
+
+perfectDark.set('dark');
+console.log(perfectDark.current); // 'dark'
+```
+
+The two options take the same values as the attributes on the script tag, and you can leave out both. The values shown are the defaults.
+
+You can import the module on a server. Call `install` only in the browser. Browsers run modules after they have read the page, so the original colors can show for a moment. The script tag avoids that.
 
 ## How it works
 
@@ -36,24 +124,18 @@ Strong colors get lighter or darker: this red turns pink, and this yellow turns 
 
 Twelve common text and button color pairs were tested. All of them start at a contrast of 4.5:1 or better, and all of them stay there. Unusual pairs can do worse: of random color pairs that start at 4.5:1, about 31% fall below it.
 
-## What comes next
-
-- A script that sets everything up with one line in your page's `<head>`
-- Photos and videos that keep their real colors
-- Automatic switching with the visitor's system setting, or by a button on your site
-- A browser extension
-
-The full plan is in the [design document](docs/superpowers/specs/2026-12-26-perfect-dark-design.md).
-
 ## Run the tests
 
 ```sh
 npm install
 npx playwright install chromium webkit firefox
-npm run test:unit
-npm run test:browser
+npm test
 ```
 
-`npm run test:speed` measures how fast filtered pages scroll and redraw. It opens browser windows, which have to stay visible while it runs.
+`npm run test:speed` measures how long filtered pages take to draw. It opens browser windows, which have to stay visible while it runs.
 
 The tests use Playwright's versions of Chromium, WebKit (Safari's engine) and Firefox. The regular Chrome, Safari and Firefox apps haven't been tested yet, and neither have iPhone and iPad.
+
+## What comes next
+
+A browser extension is planned. The [design document](docs/superpowers/specs/2026-12-26-perfect-dark-design.md) explains how Perfect Dark works and why.
