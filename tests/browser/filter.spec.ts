@@ -1,0 +1,132 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { BUILT_IN_FILTER } from '../../src/engine.ts';
+import type { FilterKind } from '../../src/engine.ts';
+import { filterMarkup, PAGE_FILTER_ID, PART_FILTER_ID } from '../../src/filter.ts';
+import {
+  converted,
+  engineKind,
+  expectColor,
+  openPage,
+  photoDataUrl,
+  pixel,
+  restored,
+  testPage,
+} from '../helpers/page.ts';
+
+const SPRITE = `<svg width="0" height="0" style="position:absolute">${filterMarkup()}</svg>`;
+
+type Options = Parameters<typeof testPage>[0] & {
+  /** Set when the page's own CSS gives it a background. */
+  hasBackground?: boolean;
+  /** Elements that get the filter again, or their own where the page filter misses them. */
+  part?: string;
+};
+
+/** Opens a test page with the page filter on. */
+async function openFiltered(page: Page, options: Options = {}): Promise<FilterKind> {
+  await openPage(page, testPage());
+  const kind = await engineKind(page);
+  const { head = '', body = '', hasBackground = false, part, ...rest } = options;
+  const [whole, own] =
+    kind === 'svg' ? [`url(#${PAGE_FILTER_ID})`, `url(#${PART_FILTER_ID})`] : [BUILT_IN_FILTER, BUILT_IN_FILTER];
+  const css =
+    `html{filter:${whole};min-height:100vh${hasBackground ? '' : ';background-color:Canvas'}}` +
+    (part ? `${part}{filter:${own}}` : '');
+  await openPage(
+    page,
+    testPage({ ...rest, head: `${head}<style>${css}</style>`, body: (kind === 'svg' ? SPRITE : '') + body }),
+  );
+  return kind;
+}
+
+/** Scrolls, waits for the frame to be drawn, and checks that the page really moved there. */
+async function scrollTo(page: Page, left: number, top: number): Promise<void> {
+  const at = await page.evaluate(
+    async ([x, y]) => {
+      window.scrollTo(x, y);
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return [window.scrollX, window.scrollY];
+    },
+    [left, top],
+  );
+  expect(at).toEqual([left, top]);
+}
+
+const fixedBox = (color: string) =>
+  `<div style="position:fixed;left:100px;top:100px;width:200px;height:100px;background:${color}"></div>`;
+
+test('a short page with no background turns black', async ({ page }) => {
+  await openFiltered(page, { rows: 3 });
+  expectColor(await pixel(page, 1200, 780), '#000000');
+});
+
+test('a background on the body reaches the whole short page', async ({ page }) => {
+  const head = '<style>body{background:#f3f4f6}</style>';
+  const kind = await openFiltered(page, { rows: 3, head, hasBackground: true });
+  expectColor(await pixel(page, 1200, 780), converted('#f3f4f6', kind));
+});
+
+for (const { name, rows, stops } of [
+  { name: 'a 30,000 px page is converted from top to bottom', rows: 1000, stops: [0, 15_000, 29_200] },
+  { name: 'a 200,000 px page is still converted at 150,000', rows: 6667, stops: [150_000] },
+]) {
+  test(name, async ({ page }) => {
+    const kind = await openFiltered(page, { rows, body: fixedBox('#0969da') });
+    for (const top of stops) {
+      await scrollTo(page, 0, top);
+      expectColor(await pixel(page, 1200, 400), '#000000');
+      expectColor(await pixel(page, 200, 150), converted('#0969da', kind));
+    }
+  });
+}
+
+for (const { name, direction, left } of [
+  { name: 'a wide page is converted after scrolling right', direction: 'ltr', left: 1720 },
+  { name: 'a wide right-to-left page is converted after scrolling left', direction: 'rtl', left: -1720 },
+]) {
+  test(name, async ({ page }) => {
+    const head = `<style>html{direction:${direction}}</style>`;
+    await openFiltered(page, { rows: 3, head, body: '<div style="width:3000px;height:30px"></div>' });
+    await scrollTo(page, left, 0);
+    expectColor(await pixel(page, 80, 780), '#000000');
+    expectColor(await pixel(page, 1200, 780), '#000000');
+  });
+}
+
+test('a photo with the part filter keeps its colors', async ({ page }) => {
+  const photo = `<img src="${photoDataUrl()}" width="64" height="64" style="display:block">`;
+  const kind = await openFiltered(page, { body: photo, part: 'img' });
+  await page.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+  expectColor(await pixel(page, 16, 16), restored('#c3d1c2', kind));
+  expectColor(await pixel(page, 48, 16), restored('#0f191b', kind));
+  expectColor(await pixel(page, 16, 48), restored('#8a5a3c', kind));
+  expectColor(await pixel(page, 48, 48), restored('#5b6f82', kind));
+});
+
+// Chromium and WebKit draw dialogs and popovers outside the page filter, so they need their own.
+// Firefox's page filter covers them. A modal dialog closes an open auto popover, hence two pages.
+for (const { name, body, selector, open } of [
+  {
+    name: 'an open modal dialog turns black',
+    // The default backdrop would darken the page behind the dialog.
+    body: '<style>::backdrop{background:transparent}</style><dialog></dialog>',
+    selector: 'dialog',
+    open: (element: HTMLElement) => (element as HTMLDialogElement).showModal(),
+  },
+  {
+    name: 'an open popover turns black',
+    body: '<div popover="auto"></div>',
+    selector: '[popover]',
+    open: (element: HTMLElement) => element.showPopover(),
+  },
+]) {
+  test(name, async ({ page }) => {
+    await openPage(page, testPage());
+    const part = (await engineKind(page)) === 'svg' ? selector : undefined;
+    const head = `<style>${selector}{width:400px;height:300px;border:0;background:#ffffff}</style>`;
+    await openFiltered(page, { head, body, part });
+    await page.locator(selector).evaluate(open);
+    expectColor(await pixel(page, 640, 400), '#000000');
+  });
+}

@@ -1,0 +1,58 @@
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { PNG } from 'pngjs';
+import { filterKind } from '../../src/engine.ts';
+import type { FilterKind } from '../../src/engine.ts';
+
+export { converted, restored } from './color.ts';
+
+const ORIGIN = 'http://perfect-dark.test/';
+
+const QUADRANTS = ['#c3d1c2', '#0f191b', '#8a5a3c', '#5b6f82'];
+
+const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** A 64 x 64 PNG with one flat color in each quadrant. */
+export function photoDataUrl(): string {
+  const png = new PNG({ width: 64, height: 64 });
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const color = QUADRANTS[(y < 32 ? 0 : 2) + (x < 32 ? 0 : 1)];
+      png.data.set([...channels(color), 255], (y * 64 + x) * 4);
+    }
+  }
+  return `data:image/png;base64,${PNG.sync.write(png).toString('base64')}`;
+}
+
+/** A document with `rows` rows of 30 px and, unless given, no background. */
+export function testPage({ head = '', body = '', background = '', rows = 0 } = {}): string {
+  const style =
+    'body{margin:0}.row{height:30px;overflow:hidden}' + (background && `html{background:${background}}`);
+  const filler = Array.from({ length: rows }, (_, i) => `<div class="row">Row ${i + 1}</div>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><style>${style}</style>${head}</head><body>${body}${filler}</body></html>`;
+}
+
+/** Serves `html` from a made-up origin and loads it. */
+export async function openPage(page: Page, html: string): Promise<void> {
+  await page.route(ORIGIN, (route) => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.goto(ORIGIN);
+}
+
+/** Which filter the browser behind `page` gets. */
+export async function engineKind(page: Page): Promise<FilterKind> {
+  return filterKind({ userAgent: await page.evaluate(() => navigator.userAgent) });
+}
+
+/** The color drawn at a viewport position, in CSS pixels. */
+export async function pixel(page: Page, x: number, y: number): Promise<string> {
+  const shot = await page.screenshot({ clip: { x, y, width: 1, height: 1 }, scale: 'css' });
+  const [r, g, b] = PNG.sync.read(shot).data;
+  return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('');
+}
+
+/** Compares two colors channel by channel. */
+export function expectColor(actual: string, expected: string, tolerance = 4): void {
+  const got = channels(actual);
+  const off = Math.max(...channels(expected).map((c, i) => Math.abs(c - got[i])));
+  expect(off, `${actual} should be within ${tolerance} of ${expected}`).toBeLessThanOrEqual(tolerance);
+}
