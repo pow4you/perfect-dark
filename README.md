@@ -11,6 +11,8 @@ You add one script to your page. Photos and videos keep their own colors, and th
 
 ## Set it up
 
+Perfect Dark is for sites with one look, light or dark. If your site already has its own dark version, remove that version first or don't use Perfect Dark. Otherwise both turn the page: a visitor whose system is set to dark gets your dark version, and the filter turns it light again. Look for `@media (prefers-color-scheme: dark)` and `color-scheme: light dark` in your CSS, and for `<meta name="color-scheme" content="light dark">` in your HTML.
+
 Perfect Dark isn't on npm. For now, build the script yourself. You need Node.js. In a copy of this repository, run:
 
 ```sh
@@ -43,6 +45,8 @@ If your site is already dark, say so. Visitors who prefer light then get a light
 <script src="perfect-dark.js" data-site="dark"></script>
 ```
 
+Use this only if your site is always dark. It doesn't help a site that has both a light and a dark version.
+
 The script also adds `perfectDark` to the page, so your own code can switch:
 
 | Code | What it does |
@@ -64,7 +68,7 @@ Printed pages always use the original colors.
 
 ## Photos, videos and logos
 
-- **Photos and videos keep their colors.** This covers every `<img>` and `<video>`, also those you add later. They sit inside the filtered page, so they get the filter a second time, which cancels the first.
+- **Photos and videos keep their colors.** This covers every `<img>` and `<video>` in the page, also those you add later, but not those in the shadow root of a web component (see [Known limits](#known-limits)). They sit inside the filtered page, so they get the filter a second time, which cancels the first.
 - **SVG images turn with the page,** because most of them are logos and icons. Perfect Dark recognizes them by an address that ends in `.svg` or starts with `data:image/svg`.
 
 If that is wrong for an element, mark it:
@@ -138,12 +142,13 @@ Twelve common text and button color pairs were tested. All of them start at a co
 
 - Photos set as CSS backgrounds turn with the page. Mark the element "keep" to prevent that. Text inside it then keeps its colors too.
 - Embedded pages (`<iframe>`) and `<canvas>` elements turn with the page, and so do the photos in them. Mark them "keep" to prevent that.
+- Photos and videos in the shadow root of a web component turn with the page, because Perfect Dark's styles don't reach into it. Marking the photo itself does nothing there. Mark the component's own element "keep", as in `<my-gallery data-perfect-dark="keep">`. That covers everything in the component, not only its photos.
 - While Perfect Dark converts the page, a photo, video or "keep" element loses any CSS `filter` you gave it.
 
 **Dialogs and backgrounds**
 
 - Dialog backdrops aren't converted in Chrome and Safari. A dark backdrop still darkens the page. In Firefox the backdrop turns with the page, so a dark one becomes a light veil.
-- Some pages have no background color when they load and get one later. Perfect Dark notices a background that comes with a new `<style>` or `<link>`. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, the new color covers only the `<body>` and not the rest of the window.
+- Some pages have no background color when they load and get one later. Perfect Dark notices a background that comes with a new `<style>` or `<link>`. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, a new color on the `<body>` covers only the `<body>` and not the rest of the window. A new color on `<html>` usually doesn't show at all, because Perfect Dark's own background wins.
 
 **Speed**
 
