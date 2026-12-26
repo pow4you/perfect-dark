@@ -76,12 +76,23 @@ In order, all in the sRGB color space (`color-interpolation-filters="sRGB"`):
 
 The page also needs three things while the filter is on:
 
-- **A large filter area:** `filterUnits="userSpaceOnUse" x="-500000" y="0" width="1000000"
-  height="10000000"`. The negative start covers right-to-left pages that scroll sideways.
+- **A large filter area:** `filterUnits="userSpaceOnUse" x="-500000" y="-500000" width="1000000"
+  height="10500000"`. The negative start covers right-to-left pages that scroll sideways, and what lies
+  in a margin above `<html>`, such as the WordPress admin bar. WebKit cuts off that margin with any
+  filter, so there a site has to use padding instead.
 - **`min-height: 100vh` on `<html>`.** Otherwise Chromium converts only the content of a short page.
-- **A background, if the page has none.** When neither `<html>` nor `<body>` sets one, `<html>` gets
-  the browser's default page color (`Canvas`). Without it, Chromium leaves the page light while its
-  text turns white. A page's own background is never touched.
+- **An opaque background color.** Without one, Chromium leaves the page light while its text turns
+  white. An image or a translucent color is not enough. So when the background that fills the window
+  has no opaque color, the element it comes from gets the browser's default page color (`Canvas`):
+  - `<html>` has an opaque color: nothing to do.
+  - Otherwise, `<html>` has an image or a translucent color, or `<body>` has no background at all or
+    isn't there yet: `<html>` gets the color.
+  - Otherwise the background of `<body>` fills the window. If its color isn't opaque, `<body>` gets the
+    color, so that its image still spreads over the window.
+
+  The page's own images and opaque colors stay. A translucent color is replaced and loses its tint. The
+  check runs when the filter turns on, when `<body>` appears, at `DOMContentLoaded` and `load`, and when
+  a stylesheet loads.
 
 An earlier version put a white layer inside the filter instead. It is gone: it blanked long pages in
 WebKit, lost elements on very long pages in Chromium, and switched the whole filter off in Chromium
@@ -108,6 +119,12 @@ again, which cancels the first pass. Transparency survives.
 
 These are plain CSS rules, so images added later are covered without watching the page.
 
+**Filter areas.** WebKit draws nothing outside a filter's area. "keep" elements, dialogs and popovers
+can have a menu that hangs far out of them, so they get the page filter, with its large area. Photos and
+videos stay in their box and get a second filter, which reaches half their size past each edge. With a
+large area, Chromium without a graphics card took 539 ms instead of 195 ms to redraw a page of 400 photos
+at device scale factor 2.
+
 On six landscape and nature photos, the average color error after restoring was 0.2 to 3.6 (OKLab
 distance × 100). Five were between 0.2 and 1.2. The worst, a very saturated plant close-up, kept 69%
 of its saturation.
@@ -117,8 +134,17 @@ of its saturation.
 Chromium and WebKit draw these above the page, outside the page filter: a modal dialog stayed white on
 a dark page. So there each one gets the filter directly, and photos inside are exempt as usual. A photo,
 video or "keep" element shown fullscreen gets no filter at all, because there is no page filter to
-cancel. Firefox's page filter does cover dialogs and popovers, so they need nothing extra there. Dialog
-backdrops are left alone.
+cancel. Firefox's page filter does cover dialogs and popovers, so they need nothing extra there, except
+inside a "keep" element: Firefox draws them outside that element's filter, so they get their own.
+
+Nothing is done about dialog backdrops. In Chromium and WebKit they keep their color. In Firefox they
+turn with the page, so a dark backdrop becomes a light veil.
+
+### Forced colors
+
+While the browser forces its own colors on every page (`forced-colors: active`), as with a high-contrast
+theme, the filter stays off in every mode. `current` then reports the system's scheme. The mode is
+remembered and applies again when forced colors end.
 
 ### Setup and API
 
@@ -132,6 +158,8 @@ It goes in the `<head>` so the page never flashes. The script:
    body don't remove it.
 2. Adds its rules as a constructed stylesheet, which works on sites that block inline styles.
 3. Turns the filter on when the scheme the visitor wants differs from the site's own.
+
+`set()` puts back the `<svg>` or the stylesheet if the page has dropped it.
 
 | Setting | Values | Default |
 |---|---|---|
@@ -156,6 +184,8 @@ Loading the script twice does nothing the second time. Printing always uses the 
 - Colors differ slightly between Firefox and other browsers.
 - An exempt image loses any CSS filter the site gave it while Perfect Dark is on.
 
+The README lists the ones found since.
+
 ## Testing
 
 - **Color math:** gray contrast within rounding, and the common color pairs from the prototype tests
@@ -163,8 +193,11 @@ Loading the script twice does nothing the second time. Printing always uses the 
 - **Browsers:** Chromium, WebKit and Firefox, each with a short page, a 30,000 px page, a page with no
   background, a fixed header, photos, a transparent logo, a "keep" element containing an image, and
   switching modes.
-- **Speed:** scroll the long page at 1280 × 800. Median frame time must be no worse than 1.5 times the
-  browser's built-in `invert(1) hue-rotate(180deg)`.
+- **Speed:** draw the long page at 1280 × 800. The median time of a screenshot after a text change must be
+  no worse than 1.5 times the one with the browser's built-in `invert(1) hue-rotate(180deg)`. The first
+  criterion was frame time while scrolling, but that can't see what a filter costs (see
+  [Not yet verified](#not-yet-verified)). The test still measures it, and only judges a measure that puts
+  a deliberately slow filter over the limit.
 
 **First task:** run the browser and speed checks on a bare version of the filter before building the
 rest. If Firefox or real scrolling fails, stop and revisit this design.
@@ -180,7 +213,7 @@ also stayed at the display's frame time (16.7 or 17 ms). The page scrolled as fa
 but these figures say nothing about how expensive any filter is.
 
 **Screenshot time after a text change does see it.** Median milliseconds, scale factor 1 / 2, from one
-run. It includes capturing and encoding the picture, so it is not a frame time.
+early run. It includes capturing and encoding the picture, so it is not a frame time.
 
 | Browser | Unfiltered | Built-in filter | Perfect Dark | Slow filter |
 |---|---|---|---|---|
@@ -188,17 +221,23 @@ run. It includes capturing and encoding the picture, so it is not a frame time.
 | WebKit | 11 / 29 | 21 / 99 | 16 / 85 | 230 / 244 |
 | Firefox | 9 / 51 | 21 / 85 | 20 / 79 (the built-in filter) | 101 / 188 |
 
-What this supports:
+A later run the same day, of commit 970c193:
 
-- **WebKit:** Perfect Dark draws no slower than the built-in filter.
-- **Chromium:** within 1.5 times the built-in filter. Times move in steps of about one frame, so
-  smaller differences are invisible.
-- **Firefox:** the limit is the built-in filter, as for every browser, and Perfect Dark is the built-in
-  filter there, so it cannot miss it. That filter does cost more than no filter (20 against 9 ms, and 79
-  against 51 ms, in this run).
+| Browser | Unfiltered | Built-in filter | Perfect Dark |
+|---|---|---|---|
+| Chromium with a graphics card | 48 / 49 | 34 / 48 | 34 / 49 |
+| WebKit | 9 / 26 | 17 / 59 | 14 / 48 |
+| Firefox | 7 / 21 | 13 / 45 | 13 / 43 (the built-in filter) |
 
-Times vary widely between runs (unfiltered Chromium at scale factor 1 was 31 ms in one and 46 ms in
-another), so treat single figures as rough.
+Each figure comes from a single run, and times vary widely between runs: WebKit took 85 ms at scale factor
+2 in one and 48 ms in the other. So they are rough. What they suggest:
+
+- **WebKit:** Perfect Dark took less time than the built-in filter in both runs.
+- **Chromium:** Perfect Dark stayed within 1.5 times the built-in filter. Times move in steps of about one
+  frame, so smaller differences are invisible.
+- **Firefox:** Perfect Dark is the built-in filter there, so the test compares it with itself. That only
+  guards against a broken measurement. The filter does cost more than no filter, about twice as much time
+  in the later run.
 
 Still open:
 
