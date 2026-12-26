@@ -99,6 +99,11 @@ test('set() switches between dark, light and the system setting', async ({ page 
   await expectState(page, 'light', false);
   await page.evaluate(() => window.perfectDark.set('auto'));
   await expectState(page, 'light', false);
+  // With a dark system, only "auto" itself can turn the filter on.
+  await page.evaluate(() => window.perfectDark.set('light'));
+  await changeSystem(page, 'dark');
+  await page.evaluate(() => window.perfectDark.set('auto'));
+  await expectState(page, 'dark', true);
 });
 
 test('in "auto" the page follows the system without a reload', async ({ page }) => {
