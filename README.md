@@ -124,6 +124,31 @@ Strong colors get lighter or darker: this red turns pink, and this yellow turns 
 
 Twelve common text and button color pairs were tested. All of them start at a contrast of 4.5:1 or better, and all of them stay there. Unusual pairs can do worse: of random color pairs that start at 4.5:1, about 31% fall below it.
 
+## Known limits
+
+**Colors**
+
+- Strong colors shift, as the table shows. The red `#dc3545` becomes `#ff7e94`, and the yellow `#ffc107` becomes `#743c00`.
+- Black text on bright cyan (`#0dcaf0`) drops from a contrast of 10.7:1 to 4.5:1. That is the lowest of the twelve common pairs.
+- Firefox shows slightly different colors than other browsers.
+- Strong colors in photos and "keep" elements come back duller. Pure red (`#ff0000`) becomes about `#8f3434`, and `#ffc107` becomes about `#eda865`. In Firefox they become `#ac3f3f` and `#eeb072`. Everyday photo colors barely change.
+- Dark shadows turn into light ones. On a dark page, a dialog with a soft shadow gets a glow.
+
+**Pictures and embedded content**
+
+- Photos set as CSS backgrounds turn with the page. Mark the element "keep" to prevent that. Text inside it then keeps its colors too.
+- Embedded pages (`<iframe>`) and `<canvas>` elements turn with the page, and so do the photos in them. Mark them "keep" to prevent that.
+- While Perfect Dark converts the page, a photo, video or "keep" element loses any CSS `filter` you gave it.
+
+**Dialogs and backgrounds**
+
+- Dialog backdrops aren't converted in Chrome and Safari. A dark backdrop still darkens the page. In Firefox the backdrop turns with the page, so a dark one becomes a light veil.
+- Some pages have no background color when they load and get one later. Perfect Dark notices a background that comes with a new `<style>` or `<link>`. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, the new color covers only the `<body>` and not the rest of the window.
+
+**Speed**
+
+- The filter gives the browser more work than an unfiltered page. Speed was measured on one Mac only, and scrolling smoothness couldn't be measured. Try your longest page before you rely on it.
+
 ## Run the tests
 
 ```sh
