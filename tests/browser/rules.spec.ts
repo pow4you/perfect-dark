@@ -5,6 +5,7 @@ import type { FilterKind } from '../../src/engine.ts';
 import { filterMarkup } from '../../src/filter.ts';
 import { BARE_ATTRIBUTE, buildRules, ON_ATTRIBUTE, SVG_ATTRIBUTE } from '../../src/rules.ts';
 import {
+  converted,
   engineKind,
   expectColor,
   expectPhoto,
@@ -121,4 +122,64 @@ test('removing the "on" attribute leaves the page and photo alone', async ({ pag
   await page.evaluate((name) => document.documentElement.removeAttribute(name), ON_ATTRIBUTE);
   expectColor(await blank(page), '#ffffff');
   await expectPhoto(page, {});
+});
+
+// Chromium and WebKit draw dialogs, popovers and fullscreen elements outside the page filter.
+// Yellow, not white: white converts to the page's own black, so a missing element would pass.
+// The default backdrop would darken the page behind a dialog.
+const overlayStyle = (color: string) =>
+  `<style>::backdrop{background:transparent}dialog,[popover]{width:400px;height:300px;padding:0;border:0;background:${color}}</style>`;
+
+const showModal = (dialog: Locator) => dialog.evaluate((element: HTMLDialogElement) => element.showModal());
+
+test('a modal dialog is converted and its photo keeps its colors', async ({ page }) => {
+  const kind = await openRules(page, { head: overlayStyle('#ffc107'), body: `<dialog>${PHOTO}</dialog>` });
+  await showModal(page.locator('dialog'));
+  await decode(page.locator('img'));
+  expectColor(await pixel(page, 640, 400), converted('#ffc107', kind));
+  const box = (await page.locator('img').boundingBox())!;
+  await expectPhoto(page, { left: box.x, top: box.y, kind });
+  expectColor(await blank(page), '#000000');
+});
+
+test('an open popover is converted', async ({ page }) => {
+  const kind = await openRules(page, { head: overlayStyle('#ffc107'), body: '<div popover></div>' });
+  await page.locator('[popover]').evaluate((element: HTMLElement) => element.showPopover());
+  expectColor(await pixel(page, 640, 400), converted('#ffc107', kind));
+});
+
+// White is safe here, because the page behind the dialog is black.
+test('a modal dialog marked "keep" keeps its colors', async ({ page }) => {
+  const body = '<dialog data-perfect-dark="keep"></dialog>';
+  await openRules(page, { head: overlayStyle('#ffffff'), body });
+  await showModal(page.locator('dialog'));
+  expectColor(await pixel(page, 640, 400), '#ffffff');
+  expectColor(await blank(page), '#000000');
+});
+
+/** Browsers only allow fullscreen in answer to a real click. */
+async function enterFullscreen(page: Page, selector: string): Promise<void> {
+  await page.locator(selector).evaluate((element) => {
+    element.addEventListener('click', () => element.requestFullscreen());
+  });
+  await page.locator(selector).click();
+  await page.waitForFunction((target) => document.fullscreenElement?.matches(target), selector);
+}
+
+test('a fullscreen photo keeps its colors', async ({ page }) => {
+  const kind = await openRules(page, { body: PHOTO });
+  await decode(page.locator('img'));
+  expectColor(await blank(page), '#000000');
+  await enterFullscreen(page, 'img');
+  // The photo is scaled to the height of the 1280 x 800 viewport and centered.
+  // Outside the page filter the photo gets no pass at all, so it shows its exact colors. In
+  // Firefox the page filter still covers it, so there it gets two, like any other photo.
+  await expectPhoto(page, { left: 240, size: 800, kind: kind === 'svg' ? undefined : kind });
+});
+
+test('a fullscreen element is converted', async ({ page }) => {
+  const body = '<div id="panel" style="width:200px;height:100px;background:#ffc107"></div>';
+  const kind = await openRules(page, { body });
+  await enterFullscreen(page, '#panel');
+  expectColor(await pixel(page, 640, 400), converted('#ffc107', kind));
 });
