@@ -3,7 +3,17 @@ import type { Page } from '@playwright/test';
 import { build } from 'esbuild';
 import type { Options, PerfectDark } from '../../src/index.ts';
 import { BARE_ATTRIBUTE, ON_ATTRIBUTE, SVG_ATTRIBUTE } from '../../src/rules.ts';
-import { converted, engineKind, expectColor, openPage, pixel, testPage } from '../helpers/page.ts';
+import {
+  blank,
+  changeSystem,
+  converted,
+  engineKind,
+  expectColor,
+  expectState,
+  openPage,
+  pixel,
+  testPage,
+} from '../helpers/page.ts';
 
 declare global {
   interface Window {
@@ -47,28 +57,6 @@ async function openInstalled(page: Page, setup: Setup = {}): Promise<void> {
   const { system = 'light', options, body = '', background = '#ffffff', ...rest } = setup;
   await page.emulateMedia({ colorScheme: system });
   await openPage(page, testPage({ ...rest, background, body: body + installScript(options) }));
-}
-
-/** A point that no test draws on. */
-const blank = (page: Page) => pixel(page, 1200, 780);
-
-/** Checks what the library says it shows, whether the filter is on, and how the page looks. */
-async function expectState(page: Page, current: 'light' | 'dark', on: boolean): Promise<void> {
-  expect(await page.evaluate(() => window.perfectDark.current)).toBe(current);
-  await expect(page.locator(`html[${ON_ATTRIBUTE}]`)).toHaveCount(on ? 1 : 0);
-  expectColor(await blank(page), on ? '#000000' : '#ffffff');
-}
-
-/** Changes the system setting and waits until the page has been told. */
-async function changeSystem(page: Page, system: 'light' | 'dark'): Promise<void> {
-  // Listeners run in the order they were added, so the library's has run when this one does.
-  await page.evaluate(() => {
-    document.body.removeAttribute('data-told');
-    const query = matchMedia('(prefers-color-scheme: dark)');
-    query.addEventListener('change', () => document.body.setAttribute('data-told', ''), { once: true });
-  });
-  await page.emulateMedia({ colorScheme: system });
-  await page.locator('body[data-told]').waitFor({ state: 'attached' });
 }
 
 test('a light site is turned dark when the system is dark', async ({ page }) => {

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { filterKind } from '../../src/engine.ts';
 import type { FilterKind } from '../../src/engine.ts';
+import { ON_ATTRIBUTE } from '../../src/rules.ts';
 
 import { converted, restored } from './color.ts';
 
@@ -72,4 +73,26 @@ export function expectColor(actual: string, expected: string, tolerance = 4): vo
   const got = channels(actual);
   const off = Math.max(...channels(expected).map((c, i) => Math.abs(c - got[i])));
   expect(off, `${actual} should be within ${tolerance} of ${expected}`).toBeLessThanOrEqual(tolerance);
+}
+
+/** A point that no test draws on. */
+export const blank = (page: Page) => pixel(page, 1200, 780);
+
+/** Checks what the library says it shows, whether the filter is on, and how the page looks. */
+export async function expectState(page: Page, current: 'light' | 'dark', on: boolean): Promise<void> {
+  expect(await page.evaluate(() => window.perfectDark.current)).toBe(current);
+  await expect(page.locator(`html[${ON_ATTRIBUTE}]`)).toHaveCount(on ? 1 : 0);
+  expectColor(await blank(page), on ? '#000000' : '#ffffff');
+}
+
+/** Changes the system setting and waits until the page has been told. */
+export async function changeSystem(page: Page, system: 'light' | 'dark'): Promise<void> {
+  // Listeners run in the order they were added, so the library's has run when this one does.
+  await page.evaluate(() => {
+    document.body.removeAttribute('data-told');
+    const query = matchMedia('(prefers-color-scheme: dark)');
+    query.addEventListener('change', () => document.body.setAttribute('data-told', ''), { once: true });
+  });
+  await page.emulateMedia({ colorScheme: system });
+  await page.locator('body[data-told]').waitFor({ state: 'attached' });
 }
