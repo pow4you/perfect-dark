@@ -1,0 +1,124 @@
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { PNG } from 'pngjs';
+import type { FilterKind } from '../../src/engine.ts';
+import { filterMarkup } from '../../src/filter.ts';
+import { BARE_ATTRIBUTE, buildRules, ON_ATTRIBUTE, SVG_ATTRIBUTE } from '../../src/rules.ts';
+import {
+  engineKind,
+  expectColor,
+  expectPhoto,
+  openPage,
+  photoDataUrl,
+  pixel,
+  testPage,
+} from '../helpers/page.ts';
+
+type Options = Parameters<typeof testPage>[0] & { bare?: boolean };
+
+/**
+ * Opens a test page with the rules for its engine switched on. The page is white unless told
+ * otherwise, so that a filtered page shows black wherever nothing else is drawn.
+ */
+async function openRules(page: Page, options: Options = {}): Promise<FilterKind> {
+  await openPage(page, testPage());
+  const kind = await engineKind(page);
+  const { head = '', body = '', background = '#ffffff', bare = false, rows } = options;
+  const sprite = kind === 'svg' ? `<svg ${SVG_ATTRIBUTE}>${filterMarkup()}</svg>` : '';
+  const html = testPage({
+    head: `<style>${buildRules(kind)}</style>${head}`,
+    body: sprite + body,
+    background,
+    rows,
+  });
+  const attributes = bare ? `${ON_ATTRIBUTE} ${BARE_ATTRIBUTE}` : ON_ATTRIBUTE;
+  await openPage(page, html.replace('<html>', `<html ${attributes}>`));
+  return kind;
+}
+
+const decode = (image: Locator) => image.evaluate((img: HTMLImageElement) => img.decode());
+
+/** A point that no test draws on. */
+const blank = (page: Page) => pixel(page, 1200, 780);
+
+const PHOTO = `<img src="${photoDataUrl()}" width="64" height="64" style="display:block">`;
+
+const BLACK_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>';
+
+function blackPng(): string {
+  const png = new PNG({ width: 64, height: 64 });
+  for (let at = 0; at < png.data.length; at += 4) png.data.set([0, 0, 0, 255], at);
+  return `data:image/png;base64,${PNG.sync.write(png).toString('base64')}`;
+}
+
+// The other tests take their expected colors from this answer, so it needs a check of its own.
+test('each browser gets its own kind of filter', async ({ page }, testInfo) => {
+  await openPage(page, testPage());
+  expect(await engineKind(page)).toBe(testInfo.project.name === 'firefox' ? 'built-in' : 'svg');
+});
+
+test('a photo keeps its colors, also one added after load', async ({ page }) => {
+  const kind = await openRules(page, { body: PHOTO });
+  await decode(page.locator('img'));
+  await expectPhoto(page, { kind });
+  await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), PHOTO);
+  await decode(page.locator('img').last());
+  await expectPhoto(page, { top: 64, kind });
+  expectColor(await blank(page), '#000000');
+});
+
+for (const { name, src } of [
+  { name: 'an SVG file', src: 'logo.svg' },
+  { name: 'an SVG file with a query', src: 'logo.svg?v=3' },
+  { name: 'an SVG file with a fragment', src: 'logo.svg#mark' },
+  { name: 'an inline SVG address', src: `data:image/svg+xml,${encodeURIComponent(BLACK_SVG)}` },
+]) {
+  test(`a logo from ${name} is converted`, async ({ page }) => {
+    await page.route(/\/logo\.svg/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: BLACK_SVG }));
+    await openRules(page, { body: `<img src='${src}' style="display:block">` });
+    await decode(page.locator('img'));
+    expectColor(await pixel(page, 32, 32), '#ffffff');
+  });
+}
+
+test('an image marked "flip" is converted', async ({ page }) => {
+  const body = `<img src="${blackPng()}" data-perfect-dark="flip" style="display:block">`;
+  await openRules(page, { body });
+  await decode(page.locator('img'));
+  expectColor(await pixel(page, 32, 32), '#ffffff');
+});
+
+test('an element marked "keep" keeps its colors', async ({ page }) => {
+  const body = '<div data-perfect-dark="keep" style="width:200px;height:100px;background:#ffffff"></div>';
+  await openRules(page, { body });
+  expectColor(await pixel(page, 100, 50), '#ffffff');
+  expectColor(await blank(page), '#000000');
+});
+
+test('a photo inside a "keep" element keeps its colors', async ({ page }) => {
+  const kind = await openRules(page, { body: `<div data-perfect-dark="keep">${PHOTO}</div>` });
+  await decode(page.locator('img'));
+  await expectPhoto(page, { kind });
+  expectColor(await blank(page), '#000000');
+});
+
+test('a bare page with no background turns black', async ({ page }) => {
+  await openRules(page, { background: '', bare: true, rows: 3 });
+  expectColor(await blank(page), '#000000');
+});
+
+test('a printed page is not filtered', async ({ page }) => {
+  await openRules(page);
+  await page.emulateMedia({ media: 'print' });
+  expectColor(await blank(page), '#ffffff');
+});
+
+test('removing the "on" attribute leaves the page and photo alone', async ({ page }) => {
+  await openRules(page, { body: PHOTO });
+  await decode(page.locator('img'));
+  expectColor(await blank(page), '#000000');
+  await page.evaluate((name) => document.documentElement.removeAttribute(name), ON_ATTRIBUTE);
+  expectColor(await blank(page), '#ffffff');
+  await expectPhoto(page, {});
+});

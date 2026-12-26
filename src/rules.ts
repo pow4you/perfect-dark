@@ -1,0 +1,44 @@
+import { BUILT_IN_FILTER } from './engine.ts';
+import type { FilterKind } from './engine.ts';
+import { PAGE_FILTER_ID, PART_FILTER_ID } from './filter.ts';
+
+/** On `<html>`: the filter is on. */
+export const ON_ATTRIBUTE = 'data-perfect-dark-on';
+/** On `<html>`: the page has no background of its own, so it needs one for the filter to turn dark. */
+export const BARE_ATTRIBUTE = 'data-perfect-dark-bare';
+/** On the `<svg>` that holds the filters. */
+export const SVG_ATTRIBUTE = 'data-perfect-dark-svg';
+
+const SVG_ADDRESS = '[src$=".svg" i], [src*=".svg?" i], [src*=".svg#" i], [src^="data:image/svg" i]';
+
+/** Elements Chromium and WebKit draw outside the page filter. Firefox's page filter covers them. */
+const OUTSIDE_PAGE = [':modal', ':popover-open', ':fullscreen'];
+
+/** The page CSS. It does nothing until `ON_ATTRIBUTE` is set. */
+export function buildRules(kind: FilterKind): string {
+  const svg = kind === 'svg';
+  const page = svg ? `url(#${PAGE_FILTER_ID})` : BUILT_IN_FILTER;
+  const part = svg ? `url(#${PART_FILTER_ID})` : BUILT_IN_FILTER;
+  const on = `html[${ON_ATTRIBUTE}]`;
+
+  // Photos, videos and "keep" elements get the filter a second time, which cancels the page's.
+  // SVG images are taken for logos and drawings, which should turn with the page.
+  // Inside a "keep" element, that element has already done it.
+  const exempt = ['[data-perfect-dark="flip"]', '[data-perfect-dark="keep"] *'];
+  // Outside the page filter there is nothing to cancel.
+  if (svg) exempt.push(...OUTSIDE_PAGE);
+  const selectors = [
+    `${on} :is(img:not(${SVG_ADDRESS}), video, [data-perfect-dark="keep"]):not(${exempt.join(', ')})`,
+  ];
+  // Everything else out there gets its one pass here.
+  if (svg) selectors.push(`${on} :is(${OUTSIDE_PAGE.join(', ')}):not(img, video, [data-perfect-dark="keep"])`);
+
+  return `svg[${SVG_ATTRIBUTE}] { position: absolute; width: 0; height: 0; }
+@media not print {
+  ${on} { filter: ${page} !important; min-height: 100vh !important; }
+  ${on}[${BARE_ATTRIBUTE}] { background-color: Canvas; }
+  ${selectors.join(',\n  ')} {
+    filter: ${part} !important;
+  }
+}`;
+}
