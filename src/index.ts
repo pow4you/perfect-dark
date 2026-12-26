@@ -39,18 +39,24 @@ function createSvg({ name, attributes, children = [] }: SvgElement): SVGElement 
   return element;
 }
 
-/** Adds the filters and the page rules. They do nothing until the filter is on. */
-function addFilter(kind: FilterKind): CSSStyleSheet {
-  if (kind === 'svg') {
-    const svg = createSvg({ name: 'svg', attributes: { [SVG_ATTRIBUTE]: '' }, children: filterElements() });
-    // On the root, not in the body: it may not exist yet, and pages replace it.
-    document.documentElement.append(svg);
-  }
+/** Makes the filters and the page rules, without adding them to the page. */
+function createParts(kind: FilterKind) {
   // A constructed sheet also works under a security policy that forbids <style>.
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(buildRules(kind));
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  return sheet;
+  const svg =
+    kind === 'svg'
+      ? createSvg({ name: 'svg', attributes: { [SVG_ATTRIBUTE]: '' }, children: filterElements() })
+      : undefined;
+  return { sheet, svg };
+}
+
+/** Adds what is not on the page, or not any more. It does nothing until the filter is on. */
+function addParts({ sheet, svg }: ReturnType<typeof createParts>): void {
+  const { documentElement: root, adoptedStyleSheets: sheets } = document;
+  if (!sheets.includes(sheet)) document.adoptedStyleSheets = [...sheets, sheet];
+  // On the root, not in the body: it may not exist yet, and pages replace it.
+  if (svg && svg.parentNode !== root) root.append(svg);
 }
 
 /**
@@ -101,9 +107,9 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
   const installed = host[INSTANCE];
   if (installed) return installed;
 
-  const sheet = addFilter(filterKind(navigator));
-  const recheck = () => checkBackground(sheet);
-  const root = document.documentElement;
+  // An older browser that can't make the stylesheet throws here, with the page as it was.
+  const parts = createParts(filterKind(navigator));
+  const recheck = () => checkBackground(parts.sheet);
   const system = matchMedia('(prefers-color-scheme: dark)');
   // The visitor has picked every color, so there is nothing left to convert.
   const forced = matchMedia('(forced-colors: active)');
@@ -113,7 +119,9 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
   const update = () => {
     current = wanted === 'auto' || forced.matches ? (system.matches ? 'dark' : 'light') : wanted;
     const on = current !== site && !forced.matches;
-    root.toggleAttribute(ON_ATTRIBUTE, on);
+    // Each time, because a page can drop them, or replace the root element.
+    addParts(parts);
+    document.documentElement.toggleAttribute(ON_ATTRIBUTE, on);
     if (on) recheck();
   };
   // From a script in the head, the body arrives after this call, and long before DOMContentLoaded if
@@ -123,7 +131,7 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
       if (!document.body) return;
       observer.disconnect();
       recheck();
-    }).observe(root, { childList: true });
+    }).observe(document.documentElement, { childList: true });
   }
   // Stylesheets can arrive later still.
   document.addEventListener('DOMContentLoaded', recheck);
@@ -134,7 +142,7 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
     'load',
     ({ target }) => {
       const sheetLoaded = target instanceof HTMLLinkElement || target instanceof HTMLStyleElement;
-      if (sheetLoaded && root.hasAttribute(ON_ATTRIBUTE)) recheck();
+      if (sheetLoaded && document.documentElement.hasAttribute(ON_ATTRIBUTE)) recheck();
     },
     true,
   );

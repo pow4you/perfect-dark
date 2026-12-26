@@ -441,6 +441,53 @@ test('a replaced body is still converted', async ({ page }) => {
   expectColor(await blank(page), '#000000');
 });
 
+for (const { name, remove } of [
+  { name: 'its stylesheet', remove: () => void (document.adoptedStyleSheets = []) },
+  { name: 'its SVG', remove: () => document.querySelector('html > svg')?.remove() },
+  {
+    name: 'the whole document',
+    remove: () => {
+      const root = document.createElement('html');
+      root.innerHTML = '<head></head><body></body>';
+      root.style.background = '#ffffff';
+      document.documentElement.replaceWith(root);
+    },
+  },
+]) {
+  test(`set() works again after the page has replaced ${name}`, async ({ page }) => {
+    await openInstalled(page, { system: 'dark' });
+    await page.evaluate(remove);
+    // Twice, so that a second copy of anything would show.
+    await page.evaluate(() => window.perfectDark.set('dark'));
+    await page.evaluate(() => window.perfectDark.set('dark'));
+    await expectState(page, 'dark', true);
+    await expect(page.locator(`html > svg[${SVG_ATTRIBUTE}]`)).toHaveCount(await sprites(page));
+    expect(await sheetCount(page)).toBe(1);
+  });
+}
+
+test('a browser without constructed stylesheets gets an error and an untouched page', async ({ page }) => {
+  await openPage(page, testPage({ body: script(library), background: '#ffffff' }));
+  const { thrown, before, after } = await page.evaluate(() => {
+    const html = () => document.documentElement.outerHTML;
+    window.CSSStyleSheet = class {
+      constructor() {
+        throw new TypeError('Illegal constructor');
+      }
+    } as unknown as typeof CSSStyleSheet;
+    const before = html();
+    let thrown = '';
+    try {
+      window.PerfectDark.install({ mode: 'dark' });
+    } catch (error) {
+      thrown = (error as Error).message;
+    }
+    return { thrown, before, after: html() };
+  });
+  expect(thrown).toBe('Illegal constructor');
+  expect(after).toBe(before);
+});
+
 test('install from a script in the head works', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await openPage(page, testPage({ head: installScript(), background: '#ffffff' }));
