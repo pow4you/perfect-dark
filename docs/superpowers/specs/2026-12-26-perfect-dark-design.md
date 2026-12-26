@@ -171,8 +171,22 @@ rest. If Firefox or real scrolling fails, stop and revisit this design.
 
 ## Not yet verified
 
+Median scrolling frame time, measured 2026-12-26 in visible windows on a 60 Hz display, on a
+30,000 px page with 12 photos, at device scale factors 1 and 2 (the same at both):
+
+| Browser | Unfiltered | Built-in filter | Perfect Dark |
+|---|---|---|---|
+| Chromium with a graphics card | 16.7 ms | 16.7 ms | 16.7 ms |
+| WebKit | 17 ms | 17 ms | 17 ms |
+| Firefox | 16.7 ms | 16.7 ms | 16.7 ms (the built-in filter) |
+
+Every figure is capped at the display's frame time. They show no dropped frames at the median, not
+what each filter costs relative to the others.
+
+Still open:
+
 - The regular Firefox, Chrome and Safari apps. Tests ran in Playwright's builds.
-- High-resolution screens, and scrolling speed in Firefox.
+- Frame cost on faster displays, and speed in Chromium without a graphics card.
 - iPhone and iPad.
 
 ## Left to the builder
