@@ -6,7 +6,7 @@ const toSrgb = (y: number) => (y <= 0.0031308 ? y * 12.92 : 1.055 * y ** (1 / 2.
 
 /**
  * Transfer table applied to each channel. For grays, the WCAG contrast against
- * black after the curve equals the contrast against white before it, up to 20:1.
+ * black after the curve equals the contrast against white before it, up to 21:1.
  */
 export const CURVE: readonly number[] = Array.from({ length: 65 }, (_, i) => {
   const y = toLinear(i / 64);
@@ -21,11 +21,6 @@ export const HUE_MATRIX: readonly (readonly number[])[] = [
   [0.426, 1.43, -0.856],
 ];
 
-// Composites the page over white, so that unpainted areas invert to black.
-const WHITE_LAYER =
-  '<feFlood flood-color="white" result="white"/>' +
-  '<feMerge><feMergeNode in="white"/><feMergeNode in="SourceGraphic"/></feMerge>';
-
 function colorSteps(): string {
   const table = CURVE.join(' ');
   const channels = ['R', 'G', 'B']
@@ -39,14 +34,16 @@ function filter(id: string, area: string, steps: string): string {
   return `<filter id="${id}" color-interpolation-filters="sRGB" ${area}>${steps}</filter>`;
 }
 
-/** Both `<filter>` elements. `whiteLayer` applies to the page filter only. */
-export function filterMarkup({ whiteLayer }: { whiteLayer: boolean }): string {
+/** Both `<filter>` elements. */
+export function filterMarkup(): string {
   const steps = colorSteps();
   return (
     filter(
       PAGE_FILTER_ID,
-      'filterUnits="userSpaceOnUse" x="0" y="0" width="20000" height="100000"',
-      (whiteLayer ? WHITE_LAYER : '') + steps,
+      // Far larger than any page, because whatever falls outside is not drawn.
+      // The negative start covers right-to-left pages that scroll sideways.
+      'filterUnits="userSpaceOnUse" x="-500000" y="0" width="1000000" height="10000000"',
+      steps,
     ) +
     // The margin keeps shadows from being cut off.
     filter(PART_FILTER_ID, 'x="-50%" y="-50%" width="200%" height="200%"', steps)

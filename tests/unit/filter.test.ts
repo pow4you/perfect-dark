@@ -29,7 +29,10 @@ test('known colors', () => {
   assert.equal(simulate('#ffc107'), '#743c00');
 });
 
-test('the white layer appears only in the page filter, and only on request', () => {
-  assert.equal(filterMarkup({ whiteLayer: false }).match(/feFlood/g), null);
-  assert.equal(filterMarkup({ whiteLayer: true }).match(/feFlood/g)?.length, 1);
+test('neither filter composites anything behind its source', () => {
+  assert.doesNotMatch(filterMarkup(), /feFlood|feMerge/);
+});
+
+test('the page filter area reaches far past the page on both sides', () => {
+  assert.match(filterMarkup(), /id="perfect-dark-page"[^>]* filterUnits="userSpaceOnUse" x="-500000" y="0" width="1000000" height="10000000"/);
 });
