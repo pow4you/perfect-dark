@@ -10,6 +10,7 @@ import {
   engineKind,
   expectColor,
   expectState,
+  forceColors,
   openPage,
   photoDataUrl,
   pixel,
@@ -110,6 +111,44 @@ test('after set("light") a dark system changes nothing', async ({ page }) => {
   await page.evaluate(() => window.perfectDark.set('light'));
   await changeSystem(page, 'dark');
   await expectState(page, 'light', false);
+});
+
+test.describe('with forced colors', () => {
+  const expectOff = async (page: Page, current: 'light' | 'dark') => {
+    expect(await page.evaluate(() => window.perfectDark.current)).toBe(current);
+    await expect(page.locator(`html[${ON_ATTRIBUTE}]`)).toHaveCount(0);
+  };
+
+  for (const system of ['light', 'dark'] as const) {
+    test(`the page is left alone in every mode, on a ${system} system`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: system, forcedColors: 'active' });
+      await openPage(page, testPage());
+      const untouched = await blank(page);
+      await openInstalled(page, { system });
+      expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+      for (const mode of ['auto', 'light', 'dark'] as const) {
+        await page.evaluate((next) => window.perfectDark.set(next), mode);
+        await expectOff(page, system);
+        expectColor(await blank(page), untouched);
+      }
+    });
+  }
+
+  test('the filter goes off when they start and comes back when they end, in the last mode', async ({ page }) => {
+    await openInstalled(page, { options: { mode: 'dark' } });
+    await expectState(page, 'dark', true);
+    await forceColors(page, 'active');
+    await expectOff(page, 'light');
+    await forceColors(page, 'none');
+    await expectState(page, 'dark', true);
+
+    await page.evaluate(() => window.perfectDark.set('light'));
+    await forceColors(page, 'active');
+    await page.evaluate(() => window.perfectDark.set('dark'));
+    await expectOff(page, 'light');
+    await forceColors(page, 'none');
+    await expectState(page, 'dark', true);
+  });
 });
 
 /** Checks which element the library gives a background color, if any. */

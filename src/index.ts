@@ -89,7 +89,8 @@ function checkBackground(sheet: CSSStyleSheet): void {
 }
 
 /**
- * Turns the page dark, or light, whenever the wanted look differs from the site's own.
+ * Turns the page dark, or light, whenever the wanted look differs from the site's own. It stays off
+ * while the browser forces its own colors on pages, as for a high-contrast theme.
  * Later calls return the first instance and change nothing.
  */
 export function install({ site = 'light', mode = 'auto' }: Options = {}): PerfectDark {
@@ -104,12 +105,14 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
   const recheck = () => checkBackground(sheet);
   const root = document.documentElement;
   const system = matchMedia('(prefers-color-scheme: dark)');
+  // The visitor has picked every color, so there is nothing left to convert.
+  const forced = matchMedia('(forced-colors: active)');
   let wanted = mode;
   let current: Scheme;
 
   const update = () => {
-    current = wanted === 'auto' ? (system.matches ? 'dark' : 'light') : wanted;
-    const on = current !== site;
+    current = wanted === 'auto' || forced.matches ? (system.matches ? 'dark' : 'light') : wanted;
+    const on = current !== site && !forced.matches;
     root.toggleAttribute(ON_ATTRIBUTE, on);
     if (on) recheck();
   };
@@ -136,6 +139,7 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
     true,
   );
   system.addEventListener('change', update);
+  forced.addEventListener('change', update);
   update();
 
   const instance: PerfectDark = {

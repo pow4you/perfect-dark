@@ -103,14 +103,21 @@ export async function expectState(page: Page, current: 'light' | 'dark', on: boo
   expectColor(await blank(page), on ? '#000000' : '#ffffff');
 }
 
-/** Changes the system setting and waits until the page has been told. */
-export async function changeSystem(page: Page, system: 'light' | 'dark'): Promise<void> {
+/** Changes an emulated setting and waits until the page has been told that `query` changed. */
+async function changeMedia(page: Page, query: string, media: Parameters<Page['emulateMedia']>[0]): Promise<void> {
   // Listeners run in the order they were added, so the library's has run when this one does.
-  await page.evaluate(() => {
+  await page.evaluate((text) => {
     document.body.removeAttribute('data-told');
-    const query = matchMedia('(prefers-color-scheme: dark)');
-    query.addEventListener('change', () => document.body.setAttribute('data-told', ''), { once: true });
-  });
-  await page.emulateMedia({ colorScheme: system });
+    matchMedia(text).addEventListener('change', () => document.body.setAttribute('data-told', ''), { once: true });
+  }, query);
+  await page.emulateMedia(media);
   await page.locator('body[data-told]').waitFor({ state: 'attached' });
 }
+
+/** Changes the system's color scheme. */
+export const changeSystem = (page: Page, colorScheme: 'light' | 'dark') =>
+  changeMedia(page, '(prefers-color-scheme: dark)', { colorScheme });
+
+/** Starts or ends forced colors, which replace every color of the page. */
+export const forceColors = (page: Page, forcedColors: 'active' | 'none') =>
+  changeMedia(page, '(forced-colors: active)', { forcedColors });
