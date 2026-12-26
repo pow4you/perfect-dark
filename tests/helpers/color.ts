@@ -1,3 +1,4 @@
+import type { FilterKind } from '../../src/engine.ts';
 import { CURVE, HUE_MATRIX } from '../../src/filter.ts';
 
 const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
@@ -10,11 +11,25 @@ function curve(c: number): number {
   return CURVE[low] + (CURVE[low + 1] - CURVE[low]) * (at - low);
 }
 
-/** What the filter does to an opaque color, one 8-bit step per primitive. */
-export function simulate(hex: string): string {
-  const curved = channels(hex).map((c) => quantize(curve(c)));
+/**
+ * What one pass of the filter does to an opaque color, one 8-bit step per primitive.
+ * The built-in filter has a plain invert where the SVG filter has its curve.
+ */
+export function converted(hex: string, kind: FilterKind): string {
+  const transfer = kind === 'svg' ? curve : (c: number) => 1 - c;
+  const curved = channels(hex).map((c) => quantize(transfer(c)));
   const rotated = HUE_MATRIX.map((row) => quantize(row.reduce((sum, k, i) => sum + k * curved[i], 0)));
   return '#' + rotated.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('');
+}
+
+/** A color after two passes, which is how a photo inside a filtered page is drawn. */
+export function restored(hex: string, kind: FilterKind): string {
+  return converted(converted(hex, kind), kind);
+}
+
+/** One pass of the SVG filter. */
+export function simulate(hex: string): string {
+  return converted(hex, 'svg');
 }
 
 function luminance(hex: string): number {
