@@ -46,6 +46,6 @@ test('neither filter composites anything behind its source', () => {
   assert.doesNotMatch(filterMarkup(), /feFlood|feMerge/);
 });
 
-test('the page filter area reaches far past the page on both sides', () => {
-  assert.match(filterMarkup(), /id="perfect-dark-page"[^>]* filterUnits="userSpaceOnUse" x="-500000" y="0" width="1000000" height="10000000"/);
+test('the page filter area reaches far past the page on every side', () => {
+  assert.match(filterMarkup(), /id="perfect-dark-page"[^>]* filterUnits="userSpaceOnUse" x="-500000" y="-500000" width="1000000" height="10500000"/);
 });

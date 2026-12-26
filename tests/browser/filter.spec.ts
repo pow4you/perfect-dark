@@ -94,6 +94,15 @@ for (const { name, direction, left } of [
   });
 }
 
+// WordPress shows its admin bar this way: the bar is fixed, and the margin makes room for it.
+test('a fixed bar in the margin above the root element is converted', async ({ page, browserName }) => {
+  test.fail(browserName === 'webkit', 'WebKit cuts off what lies above the root element, with any filter');
+  const head = '<style>html{margin-top:32px}</style>';
+  const body = '<div style="position:fixed;top:0;left:0;right:0;height:32px;background:#ffc107"></div>';
+  const kind = await openFiltered(page, { head, body, rows: 100 });
+  for (const y of [2, 30]) expectColor(await pixel(page, 600, y), converted('#ffc107', kind));
+});
+
 test('a photo with the part filter keeps its colors', async ({ page }) => {
   const photo = `<img src="${photoDataUrl()}" width="64" height="64" style="display:block">`;
   const kind = await openFiltered(page, { body: photo, part: 'img' });

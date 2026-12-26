@@ -47,13 +47,13 @@ function filter(id: string, area: Record<string, string>): SvgElement {
 export function filterElements(): SvgElement[] {
   return [
     // Far larger than any page, because whatever falls outside is not drawn.
-    // The negative start covers right-to-left pages that scroll sideways.
+    // The negative start covers right-to-left pages that scroll sideways, and a margin above the root.
     filter(PAGE_FILTER_ID, {
       filterUnits: 'userSpaceOnUse',
       x: '-500000',
-      y: '0',
+      y: '-500000',
       width: '1000000',
-      height: '10000000',
+      height: '10500000',
     }),
     // The margin keeps shadows from being cut off.
     filter(PART_FILTER_ID, { x: '-50%', y: '-50%', width: '200%', height: '200%' }),
