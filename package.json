@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "test:unit": "node --test 'tests/unit/*.test.ts'",
-    "test:browser": "playwright test tests/browser"
+    "test:browser": "playwright test tests/browser",
+    "test:speed": "playwright test tests/speed --headed --workers=1"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
