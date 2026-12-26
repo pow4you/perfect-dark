@@ -174,6 +174,61 @@ for (const color of ['rgba(255, 255, 255, 0)', 'color(srgb 1 1 1 / 0)', 'oklch(1
   });
 }
 
+/** Where a page's late CSS can come from. Each adds it and leaves the rest to the browser. */
+const LATE_SHEETS = [
+  {
+    from: 'a <style>',
+    add: (page: Page, css: string) =>
+      page.evaluate((text) => {
+        const style = document.createElement('style');
+        style.textContent = text;
+        document.head.append(style);
+      }, css),
+  },
+  {
+    from: 'a <link>',
+    add: async (page: Page, css: string) => {
+      await page.route('**/late.css', (route) => route.fulfill({ contentType: 'text/css', body: css }));
+      await page.evaluate(() => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'late.css';
+        document.head.append(link);
+      });
+    },
+  },
+];
+
+for (const { from, add } of LATE_SHEETS) {
+  for (const element of ['html', 'body']) {
+    // As in an app that renders itself: bare when loaded, styled afterwards.
+    test(`a ${element} background from ${from} added after load is noticed`, async ({ page }) => {
+      await openInstalled(page, { system: 'dark', background: '' });
+      await isBare(page, true);
+      await add(page, `${element}{background-color:#ffc107}`);
+      await isBare(page, false);
+      expectColor(await blank(page), converted('#ffc107', await engineKind(page)));
+    });
+  }
+}
+
+test('a stylesheet that loads while the filter is off leaves the page alone', async ({ page }) => {
+  await openInstalled(page, { system: 'dark', background: '' });
+  await page.evaluate(() => window.perfectDark.set('light'));
+  await page.evaluate(
+    () =>
+      new Promise((loaded) => {
+        const style = document.createElement('style');
+        style.textContent = 'html{background-color:#ffc107}';
+        style.onload = loaded;
+        document.head.append(style);
+      }),
+  );
+  // Nothing has looked again, and the attribute has no effect while the filter is off.
+  await isBare(page, true);
+  expectColor(await blank(page), '#ffc107');
+});
+
 // The background is added between the first check and the one on DOMContentLoaded, and the page
 // is read right after that one, before the check on load could make up for it.
 test('a background that arrives while the page is parsed is noticed at DOMContentLoaded', async ({ page }) => {

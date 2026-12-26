@@ -106,6 +106,16 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
   // Stylesheets and the body can arrive after this call.
   document.addEventListener('DOMContentLoaded', recheck);
   addEventListener('load', recheck);
+  // So can CSS added later, as by an app that renders itself. A stylesheet's load event does not
+  // bubble, so it is caught on the way down.
+  document.addEventListener(
+    'load',
+    ({ target }) => {
+      const sheetLoaded = target instanceof HTMLLinkElement || target instanceof HTMLStyleElement;
+      if (sheetLoaded && root.hasAttribute(ON_ATTRIBUTE)) recheck();
+    },
+    true,
+  );
   system.addEventListener('change', update);
   update();
 
