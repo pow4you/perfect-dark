@@ -81,6 +81,11 @@ export async function screen(page: Page) {
   const colors = Array.from({ length: width * height }, (_, at) => hex(data, at));
   return {
     at: (index: number) => colors[index],
+    /** The different colors in a rectangle. */
+    area: (left: number, top: number, areaWidth: number, areaHeight: number) => {
+      const rows = Array.from({ length: areaHeight }, (_, y) => (top + y) * width + left);
+      return new Set(rows.flatMap((start) => colors.slice(start, start + areaWidth)));
+    },
     /** Where a color is drawn. */
     places: (color: string) => colors.flatMap((c, at) => (c === color ? [at] : [])),
   };
