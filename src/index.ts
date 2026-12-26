@@ -1,7 +1,7 @@
 import { filterKind } from './engine.ts';
 import type { FilterKind } from './engine.ts';
 import { filterMarkup } from './filter.ts';
-import { buildRules, ON_ATTRIBUTE, SVG_ATTRIBUTE } from './rules.ts';
+import { BARE_ATTRIBUTE, buildRules, ON_ATTRIBUTE, SVG_ATTRIBUTE } from './rules.ts';
 
 export type Scheme = 'light' | 'dark';
 export type Mode = Scheme | 'auto';
@@ -31,7 +31,7 @@ function check(name: keyof Options, value: string, allowed: readonly string[]): 
 }
 
 /** Adds the filters and the page rules. They do nothing until the filter is on. */
-function addFilter(kind: FilterKind): void {
+function addFilter(kind: FilterKind): CSSStyleSheet {
   if (kind === 'svg') {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute(SVG_ATTRIBUTE, '');
@@ -43,6 +43,26 @@ function addFilter(kind: FilterKind): void {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(buildRules(kind));
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  return sheet;
+}
+
+function hasBackground(element: Element): boolean {
+  const { backgroundColor, backgroundImage } = getComputedStyle(element);
+  return backgroundColor !== 'rgba(0, 0, 0, 0)' || backgroundImage !== 'none';
+}
+
+/** Marks a page that has no background of its own, also one whose body is not there yet. */
+function checkBackground(sheet: CSSStyleSheet): void {
+  const root = document.documentElement;
+  // A page that animates color changes would go on reporting the old color, and would fade ours in.
+  const still = sheet.insertRule(':root { transition: none !important; }', sheet.cssRules.length);
+  // Otherwise the library's own background would count as the page's.
+  root.removeAttribute(BARE_ATTRIBUTE);
+  const { body } = document;
+  root.toggleAttribute(BARE_ATTRIBUTE, !body || (!hasBackground(root) && !hasBackground(body)));
+  // Makes the browser apply the change before transitions are allowed again.
+  void getComputedStyle(root).backgroundColor;
+  sheet.deleteRule(still);
 }
 
 /**
@@ -57,7 +77,8 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
   const installed = host[INSTANCE];
   if (installed) return installed;
 
-  addFilter(filterKind(navigator));
+  const sheet = addFilter(filterKind(navigator));
+  const recheck = () => checkBackground(sheet);
   const root = document.documentElement;
   const system = matchMedia('(prefers-color-scheme: dark)');
   let wanted = mode;
@@ -65,8 +86,13 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
 
   const update = () => {
     current = wanted === 'auto' ? (system.matches ? 'dark' : 'light') : wanted;
-    root.toggleAttribute(ON_ATTRIBUTE, current !== site);
+    const on = current !== site;
+    root.toggleAttribute(ON_ATTRIBUTE, on);
+    if (on) recheck();
   };
+  // Stylesheets and the body can arrive after this call.
+  document.addEventListener('DOMContentLoaded', recheck);
+  addEventListener('load', recheck);
   system.addEventListener('change', update);
   update();
 
