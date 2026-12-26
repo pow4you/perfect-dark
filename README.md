@@ -159,6 +159,7 @@ The most common cases come first. Unless a limit says otherwise, it applies only
 - On a page shorter than the window, a centered background image moves to the middle of the window.
 - In Safari, a fixed bar in the space that `margin-top` on `<html>` leaves free is missing at the top of the page. Use `padding-top` instead.
 - Perfect Dark notices a background that comes with a new `<style>` or `<link>` after the page has loaded. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet, a stylesheet in a shadow root or a script that replaces the `<body>`. Until the next switch, or until you call `set()` again, part or all of the new color is missing. If the page had no background before, a color on the `<body>` covers only the `<body>` and not the rest of the window. A color on `<html>`, or on a `<body>` that already had an image or a translucent color or replaces one that did, doesn't show at all.
+- If a script replaces the `<body>` and the new one has no background color of its own, the page can turn white in Chrome until you call `set()`.
 
 **Dialogs and "keep" elements**
 
