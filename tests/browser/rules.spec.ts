@@ -16,7 +16,11 @@ import {
   testPage,
 } from '../helpers/page.ts';
 
-type Options = Parameters<typeof testPage>[0] & { bare?: boolean };
+type Options = Parameters<typeof testPage>[0] & {
+  bare?: boolean;
+  /** Changes the rules before the page gets them. */
+  edit?: (rules: string) => string;
+};
 
 /**
  * Opens a test page with the rules for its engine switched on. The page is white unless told
@@ -25,10 +29,10 @@ type Options = Parameters<typeof testPage>[0] & { bare?: boolean };
 async function openRules(page: Page, options: Options = {}): Promise<FilterKind> {
   await openPage(page, testPage());
   const kind = await engineKind(page);
-  const { head = '', body = '', background = '#ffffff', bare = false, rows } = options;
+  const { head = '', body = '', background = '#ffffff', bare = false, edit = (rules) => rules, rows } = options;
   const sprite = kind === 'svg' ? `<svg ${SVG_ATTRIBUTE}>${filterMarkup()}</svg>` : '';
   const html = testPage({
-    head: `<style>${buildRules(kind)}</style>${head}`,
+    head: `<style>${edit(buildRules(kind))}</style>${head}`,
     body: sprite + body,
     background,
     rows,
@@ -241,4 +245,17 @@ test('an SVG image is converted in fullscreen', async ({ page }) => {
   await decode(page.locator('img'));
   await enterFullscreen(page, 'img');
   expectColor(await pixel(page, 640, 400), '#ffffff');
+});
+
+// A browser drops a whole rule over one selector it does not know, unless a forgiving list such as
+// :is() holds it. A made-up name stands in for an older browser that lacks a real one.
+test('a photo keeps its colors in a browser without popovers', async ({ page }) => {
+  const edit = (rules: string) => {
+    expect(rules).toContain(':popover-open');
+    return rules.replaceAll(':popover-open', ':made-up');
+  };
+  const kind = await openRules(page, { body: PHOTO, edit });
+  await decode(page.locator('img'));
+  await expectPhoto(page, { kind });
+  expectColor(await blank(page), '#000000');
 });

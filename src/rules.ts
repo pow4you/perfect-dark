@@ -29,10 +29,12 @@ export function buildRules(kind: FilterKind): string {
   const original = `:is(img:not(${SVG_ADDRESS}), video, [data-perfect-dark="keep"]):not([data-perfect-dark="flip"])`;
   // Inside a "keep" element, that element has already done it.
   const inKeep = '[data-perfect-dark="keep"] *';
+  // :is() skips a name the browser does not know. Listed directly in :not(), that one name would
+  // make the browser drop the whole rule, and every photo would come out inverted.
+  const outside = `:is(${OUTSIDE_PAGE.join(', ')})`;
   const exempt = [inKeep];
   // Outside the page filter there is nothing to cancel.
-  if (svg) exempt.push(...OUTSIDE_PAGE);
-  const outside = `:is(${OUTSIDE_PAGE.join(', ')})`;
+  if (svg) exempt.push(outside);
   const selectors = [
     `${on} ${original}:not(${exempt.join(', ')})`,
     svg
