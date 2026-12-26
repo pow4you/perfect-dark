@@ -52,9 +52,14 @@ export function testPage({ head = '', body = '', background = '', rows = 0 } = {
 }
 
 /** Serves `html` from a made-up origin and loads it, with any extra response `headers`. */
-export async function openPage(page: Page, html: string, headers: Record<string, string> = {}): Promise<void> {
+export async function openPage(
+  page: Page,
+  html: string,
+  headers: Record<string, string> = {},
+  waitUntil: 'load' | 'commit' = 'load',
+): Promise<void> {
   await page.route(ORIGIN, (route) => route.fulfill({ contentType: 'text/html', headers, body: html }));
-  await page.goto(ORIGIN);
+  await page.goto(ORIGIN, { waitUntil });
 }
 
 /** Which filter the browser behind `page` gets. */

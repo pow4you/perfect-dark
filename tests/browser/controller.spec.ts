@@ -227,6 +227,51 @@ for (const color of ['rgba(255, 255, 255, 0)', 'color(srgb 1 1 1 / 0)', 'oklch(1
   });
 }
 
+test.describe('while a script loads', () => {
+  // Playwright waits for the page's fonts before a screenshot, and in WebKit and Firefox they are
+  // not ready until the page has loaded.
+  test.beforeEach(() => {
+    process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1';
+  });
+  test.afterEach(() => {
+    delete process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY;
+  });
+
+  for (const element of ['html', 'body']) {
+    test(`a dark site with its background on the ${element} is readable`, async ({ page }) => {
+      // A deferred script holds DOMContentLoaded back, so the page is on screen long before it.
+      let release = () => {};
+      const pending = new Promise<void>((done) => (release = done));
+      await page.route('**/slow.js', async (route) => {
+        await pending;
+        await route.fulfill({ contentType: 'text/javascript', body: '' });
+      });
+      // From a file, so that the load event of the <style> above is over when the library starts.
+      await page.route('**/library.js', (route) => route.fulfill({ contentType: 'text/javascript', body: library }));
+      await page.emulateMedia({ colorScheme: 'light' });
+      const css = `${element}{background:#111111;color:#eeeeee}p{margin:0;font:80px sans-serif}`;
+      const head =
+        `<style>${css}</style><script src="library.js"></script>` +
+        script("PerfectDark.install({ site: 'dark' });") +
+        '<script defer src="slow.js"></script>';
+      await openPage(page, testPage({ head, body: '<p>HHHH</p>' }), {}, 'commit');
+      await page.locator('p').waitFor();
+
+      const kind = await engineKind(page);
+      const expectReadable = async () => {
+        expectColor(await blank(page), converted('#111111', kind));
+        // The middle of the first letter's left stem.
+        expectColor(await pixel(page, 11, 30), converted('#eeeeee', kind));
+      };
+      expect(await page.evaluate(() => document.readyState)).not.toBe('complete');
+      await expectReadable();
+      release();
+      await page.waitForLoadState('load');
+      await expectReadable();
+    });
+  }
+});
+
 /** Where a page's late CSS can come from. Each adds it and leaves the rest to the browser. */
 const LATE_SHEETS = [
   {

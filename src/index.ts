@@ -113,7 +113,16 @@ export function install({ site = 'light', mode = 'auto' }: Options = {}): Perfec
     root.toggleAttribute(ON_ATTRIBUTE, on);
     if (on) recheck();
   };
-  // Stylesheets and the body can arrive after this call.
+  // From a script in the head, the body arrives after this call, and long before DOMContentLoaded if
+  // the page has scripts to wait for.
+  if (!document.body) {
+    new MutationObserver((_, observer) => {
+      if (!document.body) return;
+      observer.disconnect();
+      recheck();
+    }).observe(root, { childList: true });
+  }
+  // Stylesheets can arrive later still.
   document.addEventListener('DOMContentLoaded', recheck);
   addEventListener('load', recheck);
   // So can CSS added later, as by an app that renders itself. A stylesheet's load event does not
