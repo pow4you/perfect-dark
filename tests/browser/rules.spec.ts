@@ -161,6 +161,33 @@ test('a photo in an inline "keep" element is drawn in full', async ({ page }) =>
   }
 });
 
+// WebKit draws almost nothing of an SVG element whose filter has the large area.
+for (const { name, body } of [
+  {
+    name: 'an inline SVG',
+    body: '<svg data-perfect-dark="keep" width="24" height="24"><rect width="24" height="24" fill="#ffc107"/></svg>',
+  },
+  {
+    name: 'a part of an inline SVG',
+    body: '<svg><g data-perfect-dark="keep"><rect width="24" height="24" fill="#ffc107"/></g></svg>',
+  },
+]) {
+  test(`${name} marked "keep" is drawn in full`, async ({ page }) => {
+    const kind = await openRules(page, { head: '<style>svg{display:block}</style>', body });
+    await expectArea(page, [0, 0, 24, 24], restored('#ffc107', kind));
+    await expectArea(page, [24, 0, 1256, 800], '#000000');
+  });
+}
+
+test('a menu that hangs out of a "keep" element inside an SVG is drawn in full', async ({ page }) => {
+  const menu = '<div style="position:absolute;top:50px;width:100px;height:140px;background:#0969da"></div>';
+  const block = `<div data-perfect-dark="keep" style="position:relative;width:100px;height:50px;background:#ffc107">${menu}</div>`;
+  const body = `<svg width="300" height="200" style="display:block"><foreignObject width="300" height="200">${block}</foreignObject></svg>`;
+  const kind = await openRules(page, { body });
+  await expectArea(page, [0, 0, 100, 50], restored('#ffc107', kind));
+  await expectArea(page, [0, 50, 100, 140], restored('#0969da', kind));
+});
+
 // With the large area that "keep" elements get, a page full of photos would be drawn much slower.
 test('a photo gets the photo filter, also when it is marked "keep"', async ({ page }) => {
   const kind = await openRules(page, { body: PHOTO + PHOTO.replace('<img', '<img data-perfect-dark="keep"') });
@@ -244,6 +271,14 @@ test('a fullscreen element is converted', async ({ page }) => {
   const kind = await openRules(page, { body });
   await enterFullscreen(page, '#panel');
   expectColor(await pixel(page, 640, 400), converted('#ffc107', kind));
+});
+
+test('an inline SVG is converted in fullscreen', async ({ page }) => {
+  const rect = '<rect width="24" height="24" fill="#ffc107"/>';
+  const kind = await openRules(page, { body: `<svg id="drawing" width="24" height="24" viewBox="0 0 24 24">${rect}</svg>` });
+  await enterFullscreen(page, '#drawing');
+  // Scaled to the height of the window and centered. Firefox's window grows in fullscreen.
+  await expectArea(page, [400, 100, 480, 600], converted('#ffc107', kind));
 });
 
 // "keep" covers what its element contains, also what is drawn outside the page filter.

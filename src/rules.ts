@@ -14,6 +14,9 @@ export const SVG_ATTRIBUTE = 'data-perfect-dark-svg';
 
 const SVG_ADDRESS = '[src$=".svg" i], [src*=".svg?" i], [src*=".svg#" i], [src^="data:image/svg" i]';
 
+/** Any SVG element, but not HTML inside one. The page CSS declares the prefix. */
+const DRAWING = 'svg|*';
+
 /**
  * Elements drawn outside the filters of the elements around them. Chromium and WebKit draw them
  * outside the page filter too; Firefox's page filter covers them.
@@ -29,8 +32,8 @@ export function buildRules(kind: FilterKind): string {
   // Photos, videos and "keep" elements get the filter a second time, which cancels the page's.
   // SVG images are taken for logos and drawings, which should turn with the page, as "flip" does.
   const keep = '[data-perfect-dark="keep"]';
-  const photo = `:is(img:not(${SVG_ADDRESS}), video, :is(img, video)${keep}):not([data-perfect-dark="flip"])`;
-  const keptBlock = `${keep}:not(img, video)`;
+  const photo = `:is(img:not(${SVG_ADDRESS}), video, :is(img, video, ${DRAWING})${keep}):not([data-perfect-dark="flip"])`;
+  const keptBlock = `${keep}:not(img, video, ${DRAWING})`;
   // Inside a "keep" element, that element has already done it.
   const inKeep = `${keep} *`;
   // :is() skips a name the browser does not know. Listed directly in :not(), that one name would
@@ -38,21 +41,25 @@ export function buildRules(kind: FilterKind): string {
   const outside = `:is(${OUTSIDE_PAGE.join(', ')})`;
   // Outside the page filter there is nothing to cancel.
   const exempt = svg ? `${inKeep}, ${outside}` : inKeep;
+  // WebKit draws almost nothing of an SVG element with the page filter's large area.
+  const inBox = [`${on} ${photo}:not(${exempt})`];
+  if (svg) inBox.push(`${on} ${DRAWING}${outside}:not(${keep}, ${inKeep})`);
   const blocks = [
     on,
     `${on} ${keptBlock}:not(${exempt})`,
     svg
       ? // Everything else out there gets its one pass here, unless a "keep" element contains it.
-        `${on} ${outside}:not(${photo}, ${keep}, ${inKeep})`
+        `${on} ${outside}:not(${photo}, ${DRAWING}, ${keep}, ${inKeep})`
       : // Firefox draws these outside their "keep" element's filter but inside the page's.
         `${on} ${keep} ${outside}`,
   ];
 
-  return `svg[${SVG_ATTRIBUTE}] { position: absolute; width: 0; height: 0; }
+  return `@namespace svg url(http://www.w3.org/2000/svg);
+svg[${SVG_ATTRIBUTE}] { position: absolute; width: 0; height: 0; }
 @media not print {
   ${on} { min-height: 100vh !important; }
   ${on}[${BARE_ATTRIBUTE}="html"], ${on}[${BARE_ATTRIBUTE}="body"] > body { background-color: Canvas !important; }
-  ${on} ${photo}:not(${exempt}) { filter: ${filter(PHOTO_FILTER_ID)} !important; }
+  ${inBox.join(',\n  ')} { filter: ${filter(PHOTO_FILTER_ID)} !important; }
   ${blocks.join(',\n  ')} { filter: ${filter(PAGE_FILTER_ID)} !important; }
 }`;
 }

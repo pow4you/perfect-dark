@@ -1,6 +1,9 @@
 /** For the page, and for any element inside it whose content can hang out of it. */
 export const PAGE_FILTER_ID = 'perfect-dark-page';
-/** For photos and videos, which stay in their box. */
+/**
+ * For photos and videos, which stay in their box, and for SVG elements, of which WebKit draws almost
+ * nothing with the large area.
+ */
 export const PHOTO_FILTER_ID = 'perfect-dark-photo';
 
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);

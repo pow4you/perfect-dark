@@ -123,7 +123,9 @@ These are plain CSS rules, so images added later are covered without watching th
 can have a menu that hangs far out of them, so they get the page filter, with its large area. Photos and
 videos stay in their box and get a second filter, which reaches half their size past each edge. With a
 large area, Chromium without a graphics card took 539 ms instead of 195 ms to redraw a page of 400 photos
-at device scale factor 2.
+at device scale factor 2. Inline SVG elements, marked "keep" or shown fullscreen, get the second filter
+too: with the large area, WebKit draws almost nothing of them. HTML inside a `<foreignObject>` counts as
+HTML.
 
 On six landscape and nature photos, the average color error after restoring was 0.2 to 3.6 (OKLab
 distance × 100). Five were between 0.2 and 1.2. The worst, a very saturated plant close-up, kept 69%
