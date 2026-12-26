@@ -53,9 +53,15 @@ function addFilter(kind: FilterKind): CSSStyleSheet {
   return sheet;
 }
 
+/**
+ * A computed color with no alpha, written `rgba(r, g, b, 0)` or, in the other color forms,
+ * with `/ 0` or `/ none` at the end.
+ */
+const TRANSPARENT = /(^rgba\(.*,|\/) (0|none)\)$/;
+
 function hasBackground(element: Element): boolean {
   const { backgroundColor, backgroundImage } = getComputedStyle(element);
-  return backgroundColor !== 'rgba(0, 0, 0, 0)' || backgroundImage !== 'none';
+  return !TRANSPARENT.test(backgroundColor) || backgroundImage !== 'none';
 }
 
 /** Marks a page that has no background of its own, also one whose body is not there yet. */

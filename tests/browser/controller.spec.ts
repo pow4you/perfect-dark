@@ -164,6 +164,16 @@ for (const { name, css } of [
   });
 }
 
+// Computed colors keep different forms, and each has its own way of saying "fully transparent".
+for (const color of ['rgba(255, 255, 255, 0)', 'color(srgb 1 1 1 / 0)', 'oklch(1 0 0 / 0)']) {
+  test(`a background of ${color} counts as none`, async ({ page }) => {
+    const head = `<style>html,body{background-color:${color}}</style>`;
+    await openInstalled(page, { system: 'dark', background: '', head });
+    await isBare(page, true);
+    expectColor(await blank(page), '#000000');
+  });
+}
+
 // The background is added between the first check and the one on DOMContentLoaded, and the page
 // is read right after that one, before the check on load could make up for it.
 test('a background that arrives while the page is parsed is noticed at DOMContentLoaded', async ({ page }) => {
