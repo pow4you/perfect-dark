@@ -1,0 +1,16 @@
+{
+  "name": "perfect-dark",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test:unit": "node --test 'tests/unit/*.test.ts'"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
+    "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.1.2"
+  }
+}
