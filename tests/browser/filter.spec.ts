@@ -106,16 +106,17 @@ test('a photo with the part filter keeps its colors', async ({ page }) => {
 
 // Chromium and WebKit draw dialogs and popovers outside the page filter, so they need their own.
 // Firefox's page filter covers them. A modal dialog closes an open auto popover, hence two pages.
+// Yellow, not white: white converts to the page's own black, so a missing element would pass.
 for (const { name, body, selector, open } of [
   {
-    name: 'an open modal dialog turns black',
+    name: 'an open modal dialog is converted',
     // The default backdrop would darken the page behind the dialog.
     body: '<style>::backdrop{background:transparent}</style><dialog></dialog>',
     selector: 'dialog',
     open: (element: HTMLElement) => (element as HTMLDialogElement).showModal(),
   },
   {
-    name: 'an open popover turns black',
+    name: 'an open popover is converted',
     body: '<div popover="auto"></div>',
     selector: '[popover]',
     open: (element: HTMLElement) => element.showPopover(),
@@ -124,9 +125,9 @@ for (const { name, body, selector, open } of [
   test(name, async ({ page }) => {
     await openPage(page, testPage());
     const part = (await engineKind(page)) === 'svg' ? selector : undefined;
-    const head = `<style>${selector}{width:400px;height:300px;border:0;background:#ffffff}</style>`;
-    await openFiltered(page, { head, body, part });
+    const head = `<style>${selector}{width:400px;height:300px;border:0;background:#ffc107}</style>`;
+    const kind = await openFiltered(page, { head, body, part });
     await page.locator(selector).evaluate(open);
-    expectColor(await pixel(page, 640, 400), '#000000');
+    expectColor(await pixel(page, 640, 400), converted('#ffc107', kind));
   });
 }
