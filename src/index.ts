@@ -54,27 +54,37 @@ function addFilter(kind: FilterKind): CSSStyleSheet {
 }
 
 /**
- * A computed color with no alpha, written `rgba(r, g, b, 0)` or, in the other color forms,
- * with `/ 0` or `/ none` at the end.
+ * Computed colors that let something show through. An opaque color has no alpha part; the others
+ * are written `rgba(r, g, b, a)` or, in the other color forms, with `/ a` at the end.
  */
+const TRANSLUCENT = /^rgba\(|\//;
 const TRANSPARENT = /(^rgba\(.*,|\/) (0|none)\)$/;
 
-function hasBackground(element: Element): boolean {
-  const { backgroundColor, backgroundImage } = getComputedStyle(element);
-  return !TRANSPARENT.test(backgroundColor) || backgroundImage !== 'none';
+/**
+ * The element that needs a background color, if any. The browser fills the window with the
+ * background of `<html>` or, if that has none at all, with the one of `<body>`. The filter needs an
+ * opaque color there, and the page's image has to stay where it is.
+ */
+function bareElement(root: Element, body: Element | null): 'html' | 'body' | undefined {
+  const own = getComputedStyle(root);
+  if (!TRANSLUCENT.test(own.backgroundColor)) return;
+  if (!body || own.backgroundImage !== 'none' || !TRANSPARENT.test(own.backgroundColor)) return 'html';
+  const { backgroundColor, backgroundImage } = getComputedStyle(body);
+  if (!TRANSLUCENT.test(backgroundColor)) return;
+  return backgroundImage === 'none' && TRANSPARENT.test(backgroundColor) ? 'html' : 'body';
 }
 
-/** Marks a page that has no background of its own, also one whose body is not there yet. */
+/** Marks a page whose background is missing or see-through. */
 function checkBackground(sheet: CSSStyleSheet): void {
-  const root = document.documentElement;
+  const { documentElement: root, body } = document;
   // A page that animates color changes would go on reporting the old color, and would fade ours in.
-  const still = sheet.insertRule(':root { transition: none !important; }', sheet.cssRules.length);
+  const still = sheet.insertRule(':root, body { transition: none !important; }', sheet.cssRules.length);
   // Otherwise the library's own background would count as the page's.
   root.removeAttribute(BARE_ATTRIBUTE);
-  const { body } = document;
-  root.toggleAttribute(BARE_ATTRIBUTE, !body || (!hasBackground(root) && !hasBackground(body)));
+  const bare = bareElement(root, body);
+  if (bare) root.setAttribute(BARE_ATTRIBUTE, bare);
   // Makes the browser apply the change before transitions are allowed again.
-  void getComputedStyle(root).backgroundColor;
+  for (const element of [root, body]) if (element) void getComputedStyle(element).backgroundColor;
   sheet.deleteRule(still);
 }
 

@@ -37,7 +37,7 @@ async function openRules(page: Page, options: Options = {}): Promise<FilterKind>
     background,
     rows,
   });
-  const attributes = bare ? `${ON_ATTRIBUTE} ${BARE_ATTRIBUTE}` : ON_ATTRIBUTE;
+  const attributes = bare ? `${ON_ATTRIBUTE} ${BARE_ATTRIBUTE}="html"` : ON_ATTRIBUTE;
   await openPage(page, html.replace('<html>', `<html ${attributes}>`));
   return kind;
 }

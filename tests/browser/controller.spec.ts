@@ -11,7 +11,10 @@ import {
   expectColor,
   expectState,
   openPage,
+  photoDataUrl,
   pixel,
+  QUADRANTS,
+  screen,
   testPage,
 } from '../helpers/page.ts';
 
@@ -109,12 +112,16 @@ test('after set("light") a dark system changes nothing', async ({ page }) => {
   await expectState(page, 'light', false);
 });
 
-const isBare = (page: Page, bare: boolean) =>
-  expect(page.locator(`html[${BARE_ATTRIBUTE}]`)).toHaveCount(bare ? 1 : 0);
+/** Checks which element the library gives a background color, if any. */
+async function isBare(page: Page, element: 'html' | 'body' | false): Promise<void> {
+  const root = page.locator('html');
+  if (element) await expect(root).toHaveAttribute(BARE_ATTRIBUTE, element);
+  else await expect(root).not.toHaveAttribute(BARE_ATTRIBUTE);
+}
 
 test('a page with no background is given one and turns black', async ({ page }) => {
   await openInstalled(page, { system: 'dark', background: '', rows: 3 });
-  await isBare(page, true);
+  await isBare(page, 'html');
   expectColor(await blank(page), '#000000');
 });
 
@@ -122,11 +129,11 @@ test('a page with no background stays black after off and on again', async ({ pa
   await openInstalled(page, { system: 'dark', background: '' });
   await page.evaluate(() => window.perfectDark.set('light'));
   await page.evaluate(() => window.perfectDark.set('dark'));
-  await isBare(page, true);
+  await isBare(page, 'html');
   expectColor(await blank(page), '#000000');
   // Once more while already on: the check must not take the library's own background for the page's.
   await page.evaluate(() => window.perfectDark.set('dark'));
-  await isBare(page, true);
+  await isBare(page, 'html');
   expectColor(await blank(page), '#000000');
 });
 
@@ -135,34 +142,87 @@ test('a page that animates color changes still counts as having no background', 
   const head = '<style>html{transition:background-color 60s}</style>';
   await openInstalled(page, { system: 'dark', background: '', head });
   await page.evaluate(() => window.perfectDark.set('dark'));
-  await isBare(page, true);
+  await isBare(page, 'html');
   expectColor(await blank(page), '#000000');
 });
 
-const IMAGE = 'linear-gradient(#f3f4f6, #f3f4f6)';
-
-for (const { name, css } of [
-  { name: 'a body with a background color', css: 'body{background-color:#f3f4f6}' },
-  { name: 'a body with a background image', css: `body{background-image:${IMAGE}}` },
-  { name: 'a root with a background color', css: 'html{background-color:#f3f4f6}' },
-  { name: 'a root with a background image', css: `html{background-image:${IMAGE}}` },
-]) {
+for (const element of ['html', 'body']) {
   // Installed from the head, so the first check runs before there is a body to look at.
-  test(`${name} is not given another one`, async ({ page }) => {
+  test(`an opaque background color on the ${element} is not given another one`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
-    await openPage(page, testPage({ head: `<style>${css}</style>${installScript()}`, rows: 30 }));
+    const head = `<style>${element}{background-color:#ffc107}</style>${installScript()}`;
+    await openPage(page, testPage({ head, rows: 30 }));
     await isBare(page, false);
-    const kind = await engineKind(page);
-    expectColor(await blank(page), converted('#f3f4f6', kind));
+    expectColor(await blank(page), converted('#ffc107', await engineKind(page)));
   });
 }
+
+const TEXT = '#1f2328';
+
+/** Backgrounds that let the browser's white show through, and the colors to look for in each. */
+const SEE_THROUGH = [
+  {
+    name: 'a pattern with gaps',
+    // Straight edges on whole pixels, so that nothing is blended.
+    css: 'linear-gradient(#ffc107 8px, transparent 8px) 0 0 / 20px 20px',
+    page: '#ffffff',
+    image: ['#ffc107'],
+  },
+  { name: 'an image that does not repeat', css: `url(${photoDataUrl()}) no-repeat`, page: '#ffffff', image: QUADRANTS },
+  { name: 'a translucent color', css: 'rgba(0, 0, 0, 0.05)', page: '#f2f2f2', image: [] },
+];
+
+const styleRule = (selector: string) => (css: string) => ({ head: `<style>${selector}{background:${css}}</style>` });
+
+for (const { name, css, page: pageColor, image } of SEE_THROUGH) {
+  for (const { where, element, setup } of [
+    { where: 'on the html', element: 'html', setup: styleRule('html') },
+    { where: 'on the body', element: 'body', setup: styleRule('body') },
+    // Only an important rule wins over this one.
+    { where: "in the body's style attribute", element: 'body', setup: (own: string) => ({ bodyStyle: `background:${own}` }) },
+  ] as const) {
+    test(`${name} ${where} stays, on a black page with light text`, async ({ page }) => {
+      const { head = '', bodyStyle = '' } = setup(css) as { head?: string; bodyStyle?: string };
+      const html = testPage({
+        head: `${head}<style>body{margin:10px;color:${TEXT}}p{margin:200px 0;font:80px sans-serif}</style>${installScript()}`,
+        body: '<p>HHHH</p>',
+      }).replace('<body>', `<body style="${bodyStyle}">`);
+      const drawn = async (colorScheme: 'light' | 'dark') => {
+        await page.emulateMedia({ colorScheme });
+        await openPage(page, html);
+        return screen(page);
+      };
+      const before = await drawn('light');
+      const after = await drawn('dark');
+
+      // Every pixel of a known color has to have turned into the right one, in the same place.
+      const kind = await engineKind(page);
+      const expected = new Map([...image, TEXT].map((color) => [color, converted(color, kind)]));
+      expected.set(pageColor, '#000000');
+      for (const [from, to] of expected) {
+        const places = before.places(from);
+        expect(places.length, `${from} should be on the page`).toBeGreaterThan(500);
+        for (const color of new Set(places.map(after.at))) expectColor(color, to);
+      }
+      await isBare(page, element);
+    });
+  }
+}
+
+test('a body that animates color changes gets its background at once', async ({ page }) => {
+  const head = `<style>body{background:${SEE_THROUGH[1].css};transition:background-color 60s}</style>`;
+  await openInstalled(page, { system: 'dark', background: '', head });
+  await page.evaluate(() => window.perfectDark.set('dark'));
+  expectColor(await blank(page), '#000000');
+  await isBare(page, 'body');
+});
 
 // Computed colors keep different forms, and each has its own way of saying "fully transparent".
 for (const color of ['rgba(255, 255, 255, 0)', 'color(srgb 1 1 1 / 0)', 'oklch(1 0 0 / 0)']) {
   test(`a background of ${color} counts as none`, async ({ page }) => {
     const head = `<style>html,body{background-color:${color}}</style>`;
     await openInstalled(page, { system: 'dark', background: '', head });
-    await isBare(page, true);
+    await isBare(page, 'html');
     expectColor(await blank(page), '#000000');
   });
 }
@@ -197,7 +257,7 @@ for (const { from, add } of LATE_SHEETS) {
     // As in an app that renders itself: bare when loaded, styled afterwards.
     test(`a ${element} background from ${from} added after load is noticed`, async ({ page }) => {
       await openInstalled(page, { system: 'dark', background: '' });
-      await isBare(page, true);
+      await isBare(page, 'html');
       await add(page, `${element}{background-color:#ffc107}`);
       await isBare(page, false);
       expectColor(await blank(page), converted('#ffc107', await engineKind(page)));
@@ -218,7 +278,7 @@ test('a stylesheet that loads while the filter is off leaves the page alone', as
       }),
   );
   // Nothing has looked again, and the attribute has no effect while the filter is off.
-  await isBare(page, true);
+  await isBare(page, 'html');
   expectColor(await blank(page), '#ffc107');
 });
 
@@ -247,7 +307,7 @@ test('a background that arrives between DOMContentLoaded and load is noticed', a
 
 test('the background is checked again when the filter turns on', async ({ page }) => {
   await openInstalled(page, { system: 'dark', background: '' });
-  await isBare(page, true);
+  await isBare(page, 'html');
   await page.evaluate(() => {
     window.perfectDark.set('light');
     document.body.style.background = '#f3f4f6';

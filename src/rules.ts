@@ -4,7 +4,10 @@ import { PAGE_FILTER_ID, PART_FILTER_ID } from './filter.ts';
 
 /** On `<html>`: the filter is on. */
 export const ON_ATTRIBUTE = 'data-perfect-dark-on';
-/** On `<html>`: the page has no background of its own, so it needs one for the filter to turn dark. */
+/**
+ * On `<html>`: the page has no opaque background color, so it needs one for the filter to turn dark.
+ * The value, `html` or `body`, names the element that gets it.
+ */
 export const BARE_ATTRIBUTE = 'data-perfect-dark-bare';
 /** On the `<svg>` that holds the filters. */
 export const SVG_ATTRIBUTE = 'data-perfect-dark-svg';
@@ -47,7 +50,7 @@ export function buildRules(kind: FilterKind): string {
   return `svg[${SVG_ATTRIBUTE}] { position: absolute; width: 0; height: 0; }
 @media not print {
   ${on} { filter: ${page} !important; min-height: 100vh !important; }
-  ${on}[${BARE_ATTRIBUTE}] { background-color: Canvas; }
+  ${on}[${BARE_ATTRIBUTE}="html"], ${on}[${BARE_ATTRIBUTE}="body"] > body { background-color: Canvas !important; }
   ${selectors.join(',\n  ')} {
     filter: ${part} !important;
   }

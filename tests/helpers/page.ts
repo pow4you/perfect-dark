@@ -11,7 +11,8 @@ export { converted, restored };
 
 const ORIGIN = 'http://perfect-dark.test/';
 
-const QUADRANTS = ['#c3d1c2', '#0f191b', '#8a5a3c', '#5b6f82'];
+/** The colors of the test photo, left to right and top to bottom. */
+export const QUADRANTS = ['#c3d1c2', '#0f191b', '#8a5a3c', '#5b6f82'];
 
 const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 
@@ -61,11 +62,23 @@ export async function engineKind(page: Page): Promise<FilterKind> {
   return filterKind({ userAgent: await page.evaluate(() => navigator.userAgent) });
 }
 
+const hex = (data: Buffer, at: number) => '#' + data.toString('hex', at * 4, at * 4 + 3);
+
 /** The color drawn at a viewport position, in CSS pixels. */
 export async function pixel(page: Page, x: number, y: number): Promise<string> {
   const shot = await page.screenshot({ clip: { x, y, width: 1, height: 1 }, scale: 'css' });
-  const [r, g, b] = PNG.sync.read(shot).data;
-  return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('');
+  return hex(PNG.sync.read(shot).data, 0);
+}
+
+/** Everything drawn in the window, one pixel for each CSS pixel, numbered row by row. */
+export async function screen(page: Page) {
+  const { width, height, data } = PNG.sync.read(await page.screenshot({ scale: 'css' }));
+  const colors = Array.from({ length: width * height }, (_, at) => hex(data, at));
+  return {
+    at: (index: number) => colors[index],
+    /** Where a color is drawn. */
+    places: (color: string) => colors.flatMap((c, at) => (c === color ? [at] : [])),
+  };
 }
 
 /** Compares two colors channel by channel. */
