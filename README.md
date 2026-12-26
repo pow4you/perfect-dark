@@ -158,7 +158,7 @@ The most common cases come first. Unless a limit says otherwise, it applies only
 - A translucent background color on the page, such as `rgba(0, 0, 0, 0.05)`, loses its tint.
 - On a page shorter than the window, a centered background image moves to the middle of the window.
 - In Safari, a fixed bar in the space that `margin-top` on `<html>` leaves free is missing at the top of the page. Use `padding-top` instead.
-- Perfect Dark notices a background that comes with a new `<style>` or `<link>` after the page has loaded. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet or a stylesheet in a shadow root. Until the next switch, or until you call `set()` again, part or all of the new color is missing. If the page had no background before, a color on the `<body>` covers only the `<body>` and not the rest of the window. A color on `<html>`, or on a `<body>` that already had an image or a translucent color, doesn't show at all.
+- Perfect Dark notices a background that comes with a new `<style>` or `<link>` after the page has loaded. It doesn't notice one that comes from a class change, `insertRule`, a constructed stylesheet, a stylesheet in a shadow root or a script that replaces the `<body>`. Until the next switch, or until you call `set()` again, part or all of the new color is missing. If the page had no background before, a color on the `<body>` covers only the `<body>` and not the rest of the window. A color on `<html>`, or on a `<body>` that already had an image or a translucent color or replaces one that did, doesn't show at all.
 
 **Dialogs and "keep" elements**
 
@@ -176,6 +176,7 @@ The most common cases come first. Unless a limit says otherwise, it applies only
 **Speed**
 
 - The filter gives the browser more work than an unfiltered page. Speed was measured on one Mac only, and scrolling smoothness couldn't be measured. Try your longest page before you rely on it.
+- In Chrome, images with `loading="lazy"` all load at once while Perfect Dark converts the page, so visitors download every picture on it.
 
 ## Browsers
 
