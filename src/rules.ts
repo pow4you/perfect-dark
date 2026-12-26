@@ -25,18 +25,19 @@ export function buildRules(kind: FilterKind): string {
   const on = `html[${ON_ATTRIBUTE}]`;
 
   // Photos, videos and "keep" elements get the filter a second time, which cancels the page's.
-  // SVG images are taken for logos and drawings, which should turn with the page.
+  // SVG images are taken for logos and drawings, which should turn with the page, as "flip" does.
+  const original = `:is(img:not(${SVG_ADDRESS}), video, [data-perfect-dark="keep"]):not([data-perfect-dark="flip"])`;
   // Inside a "keep" element, that element has already done it.
   const inKeep = '[data-perfect-dark="keep"] *';
-  const exempt = ['[data-perfect-dark="flip"]', inKeep];
+  const exempt = [inKeep];
   // Outside the page filter there is nothing to cancel.
   if (svg) exempt.push(...OUTSIDE_PAGE);
   const outside = `:is(${OUTSIDE_PAGE.join(', ')})`;
   const selectors = [
-    `${on} :is(img:not(${SVG_ADDRESS}), video, [data-perfect-dark="keep"]):not(${exempt.join(', ')})`,
+    `${on} ${original}:not(${exempt.join(', ')})`,
     svg
       ? // Everything else out there gets its one pass here, unless a "keep" element contains it.
-        `${on} ${outside}:not(img, video, [data-perfect-dark="keep"], ${inKeep})`
+        `${on} ${outside}:not(${original}, ${inKeep})`
       : // Firefox draws these outside their "keep" element's filter but inside the page's.
         `${on} [data-perfect-dark="keep"] ${outside}`,
   ];

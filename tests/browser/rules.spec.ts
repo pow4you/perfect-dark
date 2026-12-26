@@ -52,7 +52,7 @@ const blank = (page: Page) => pixel(page, 1200, 780);
 const PHOTO = `<img src="${photoDataUrl()}" width="64" height="64" style="display:block">`;
 
 const BLACK_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64"/></svg>';
 
 function blackPng(): string {
   const png = new PNG({ width: 64, height: 64 });
@@ -224,4 +224,21 @@ test('a fullscreen photo inside a "keep" element keeps its colors', async ({ pag
   expectColor(await blank(page), '#000000');
   await enterFullscreen(page, 'img');
   await expectPhoto(page, { left: 240, size: 800, kind: keptKind(kind) });
+});
+
+// Only plain photos and videos are left alone outside the page filter. A missing image would not
+// read white in these two: the page behind the popover is black, and so is the fullscreen backdrop.
+test('an image marked "flip" is converted as a popover', async ({ page }) => {
+  const style = 'border:0;padding:0;background:transparent';
+  await openRules(page, { body: `<img popover src="${blackPng()}" data-perfect-dark="flip" style="${style}">` });
+  await page.locator('img').evaluate((element: HTMLElement) => element.showPopover());
+  await decode(page.locator('img'));
+  expectColor(await pixel(page, 640, 400), '#ffffff');
+});
+
+test('an SVG image is converted in fullscreen', async ({ page }) => {
+  await openRules(page, { body: `<img src='data:image/svg+xml,${encodeURIComponent(BLACK_SVG)}'>` });
+  await decode(page.locator('img'));
+  await enterFullscreen(page, 'img');
+  expectColor(await pixel(page, 640, 400), '#ffffff');
 });
